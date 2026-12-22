@@ -6,6 +6,8 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * *'
 
 permissions:
   contents: read
@@ -16,6 +18,8 @@ concurrency:
 
 jobs:
   validate-build:
+    outputs:
+      changed: ${{ steps.pages.outputs.changed }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -28,21 +32,41 @@ jobs:
       - uses: peaceiris/actions-hugo@d1c81a15d4e6dca7086a17b9c2565cb70fd576bf # v3.3.0
         with:
           hugo-version: '0.172.4'
+      - name: Check publication rules
+        run: python3 -m unittest discover -s tests
+      - name: Build from committed notes and public project metadata
+        env:
+          SITE_REPO: ${{ github.event.repository.name }}
+        run: |
+          url="https://nostalume.github.io/"
+          if [[ "$SITE_REPO" != nostalume.github.io ]]; then url+="$SITE_REPO/"; fi
+          python3 build.py --base-url "$url"
+          echo "SITE_URL=$url" >> "$GITHUB_ENV"
       - name: Verify note rendering
         run: go test ./... -count=1
       - name: Preview drafts
         if: github.event_name == 'pull_request'
         run: hugo --gc --minify --buildDrafts --buildFuture --destination "$RUNNER_TEMP/preview"
-      - name: Build production pages
-        run: hugo --gc --minify --panicOnWarning
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      - name: Check for changed pages
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: pages
+        run: |
+          test -s public/index.html
+          (cd public && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) > "$RUNNER_TEMP/digest"
+          cp "$RUNNER_TEMP/digest" public/site.sha256
+          if curl -fsSL --max-time 12 "${SITE_URL}site.sha256" | cmp -s - "$RUNNER_TEMP/digest"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.pages.outputs.changed == 'true'
         with:
           path: public
 
   deploy:
     needs: validate-build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: needs.validate-build.outputs.changed == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

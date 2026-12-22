@@ -59,7 +59,7 @@ func TestValidContentContract(t *testing.T) {
 	}
 
 	pdfPage := readOutput(t, outputDir, "posts", "pdf", "index.html")
-	for _, expected := range []string{`<object`, `type="application/pdf"`, `/posts/pdf/paper.pdf`, `Download PDF`} {
+	for _, expected := range []string{`<object`, `type="application/pdf"`, `/posts/pdf/paper.pdf`, `Open PDF`, `Download PDF`} {
 		if !strings.Contains(pdfPage, expected) {
 			t.Errorf("PDF output missing %q", expected)
 		}
@@ -149,8 +149,15 @@ func TestPublishedProviderSurface(t *testing.T) {
 
 	sitemap := readOutput(t, outputDir, "sitemap.xml")
 	retained := "/posts/nostalgia/physics/sr/"
-	if !strings.Contains(sitemap, retained) {
-		t.Errorf("published provider surface missing retained route %q", retained)
+	if _, err := os.Stat(filepath.Join(root, ".generated", "revision")); err != nil {
+		t.Fatal("prepare the content snapshot first with python build.py --prepare")
+	}
+	_, err := os.Stat(filepath.Join(root, ".generated", "content", "research", "special-relativity", "index.md"))
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if strings.Contains(sitemap, retained) != (err == nil) {
+		t.Errorf("sitemap does not match the publication state of %q", retained)
 	}
 	for _, withdrawn := range []string{
 		"/posts/nostalgia/arena/",

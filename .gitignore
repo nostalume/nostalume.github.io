@@ -19,3 +19,8 @@ vendor/
 
 # Local architecture and implementation plans
 /.agents/
+
+# Generated publication inputs
+/.generated/
+/.prepare-*/
+__pycache__/

@@ -2,6 +2,7 @@
 date = '2025-03-24T22:27:11+08:00'
 draft = false
 title = 'Deploy WorkFlow(1)'
+linkTitle = 'Building a Hugo site with GitHub Pages'
 description = 'A guide to deploying a static blog with Hugo, covering site creation, workflow configuration, and GitHub Pages setup.'
 tag = ["Deploy"]
 author = ["nostalgia"]

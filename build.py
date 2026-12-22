@@ -77,7 +77,12 @@ def select(archive, target):
             if any(k in meta for k in ("url", "aliases", "outputs", "build", "_build")):
                 raise ValueError(f"{src}: use slug instead of overriding the output route")
             if legacy:
-                text = text.replace("+++\n", "+++\nurl = 'posts/nostalgia/physics/sr/'\n", 1)
+                fields = {"url": "posts/nostalgia/physics/sr/"}
+                for name in ("summary", "description"):
+                    if name not in meta:
+                        fields[name] = "Lorentz transformations, spacetime symmetry and four-vector dynamics."
+                header = "".join(f"{key} = {json.dumps(value)}\n" for key, value in fields.items())
+                text = text.replace("+++\n", "+++\n" + header, 1)
             folder = "posts" if section == "writing" else "research"
             dest = target / folder / slug
             if dest.exists() or (ROOT / "content" / folder / slug).exists() or (

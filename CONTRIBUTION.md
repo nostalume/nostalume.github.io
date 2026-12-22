@@ -1,103 +1,76 @@
-# Contributing notes
+# Publishing a note
 
-Nexus owns the Hugo theme, rendering rules, validation, CI, and deployment.
-Contributors provide portable Markdown or PDF page bundles; do not copy Nexus
-layouts, scripts, or machine-specific paths into a note repository.
+Edit the original once in Noteloom. The site reads the committed revision
+shown in `.generated/revision`. A public repository remains visible on GitHub
+even when its files are absent from the website.
 
-## Markdown notes
+## Select a Markdown article
 
-A note without local files may be a single Markdown file. When a note includes
-images, attachments, or other resources, use a Hugo leaf bundle:
+Place a TOML header at the very beginning of the source.
+
+```toml
++++
+title = "A notebook entry"
+date = 2025-04-22
+site = true
+section = "research"
+slug = "notebook-entry"
++++
+```
+
+The default section is `writing` at `/posts/`. Research uses `/research/`.
+The optional slug defaults to the file stem or the name of the folder
+containing `index.md`. Periods become hyphens. For other characters set a
+lowercase ASCII slug containing letters, digits, underscores or hyphens.
+Moving the parent directory preserves the address. Keep the slug when
+renaming the file. Duplicate destinations stop the build.
+
+Remove the flag or set `draft = true` to withdraw a note. The previously
+published `special-relativity.md` retains `/posts/nostalgia/physics/sr/`
+unless explicitly disabled with `site = false`. Hidden paths, `sources/`,
+`manus/`, symlinks and uncommitted changes are excluded.
+
+## Images and attachments
+
+Use a leaf bundle for any article with local files.
 
 ```text
-my-note/
+notebook-entry/
   index.md
-  diagram.svg
-  results.dataset
-  images/
-    detail.png
+  assets/
+    figure.png
+  results.csv
 ```
 
-Images are relative to `index.md`:
+Images in `assets/` are public resources of the selected bundle.
+Use `![Figure](assets/figure.png)` in the text. Declare other downloads as
+`attachments = ["results.csv"]` in the header and link them with
+`[Download data](./results.csv)`. Explicit attachments and images must resolve
+inside the bundle. Keep private material outside the bundle.
 
-```markdown
-![Overview](diagram.svg)
-![Detail](images/detail.png)
+MathJax loads for standard math delimiters or an explicit `math = true`.
+Use `$...$` or `\(...\)` inline and `$$...$$` or `\[...\]` for displays.
+
+## PDF reading page
+
+Put the PDF beside `index.md`. In addition to the usual title, date and site
+flag, add these fields inside the header.
+
+```toml
+type = "pdf"
+document = "paper.pdf"
+showReadingTime = false
 ```
 
-Use an explicit `./` prefix for downloadable bundle attachments. This works for
-any file extension and distinguishes an attachment from navigation to another
-page:
+Write the abstract below the header. Search covers the page text, not
+the embedded PDF. Browsers can open the document directly or download it.
+The file must exist in the source snapshot. Noteloom ignores generated PDFs
+by design. This workflow does not automatically publish local builds or
+compile Typst entries. Site-owned bundles under `content/` also support
+native Hugo front matter, including YAML.
 
-```markdown
-[Download the results](./results.dataset)
-```
+## Check a change
 
-Missing local images and explicit attachments fail the build. Remote `http` and
-`https` URLs remain valid. Root-relative paths, machine paths, and `../`
-cross-bundle traversal are not portable note resources.
-
-## Math
-
-Nexus detects standard math delimiters and loads MathJax only on pages that use
-them. No front matter is required for ordinary Markdown equations. For generated
-or shortcode-provided equations that are absent from the Markdown source, opt in
-explicitly:
-
-```yaml
----
-title: "A mathematical note"
-date: 2026-08-27
-math: true
----
-```
-
-Supported delimiters are `$...$` or `\(...\)` for inline math and `\[...\]` or
-`$$...$$` for display math.
-
-## PDF posts
-
-A PDF post is a leaf bundle with a small metadata wrapper:
-
-```text
-paper/
-  index.md
-  paper.pdf
-```
-
-```yaml
----
-title: "Paper title"
-date: 2026-08-27
-type: pdf
-document: paper.pdf
----
-```
-
-`document` must identify a colocated PDF. Nexus publishes it, embeds the native
-browser PDF view, and provides a download fallback. Rendering shortcodes are not
-part of the posting contract.
-
-## Ways to contribute
-
-- Occasional contributors submit a namespaced page bundle to the shared content
-  repository selected by the maintainers.
-- Independent authors may maintain a minimal Hugo module containing their notes,
-  resources, `go.mod`, and content mount. Nexus must explicitly review,
-  namespace, and pin each module before it becomes part of the site.
-
-See Hugo's [module documentation](https://gohugo.io/hugo-modules/) for the
-upstream module format. A provider module owns content only; host layouts,
-MathJax, PDF presentation, validation, and deployment stay in Nexus.
-
-## Verify Nexus
-
-From the Nexus repository root, with Go and Hugo Extended installed:
-
-```sh
-go test ./... -count=1
-hugo --gc --minify
-```
-
-The first command verifies valid and intentionally invalid note fixtures. The
-second proves the pinned provider revisions integrate with the production host.
+Run `python build.py --notes ../noteloom --offline`, `go test ./... -count=1`
+and `python -m unittest discover -s tests`. Inspect the page, its downloads,
+search and RSS with `hugo server`. The [README](README.md) lists prerequisites.

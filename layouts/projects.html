@@ -1,0 +1,44 @@
+{{ define "main" }}
+<div class="projects">
+  <section class="project-lead">
+    <div>
+      <h1>{{ .Title }}</h1>
+      <h2>Impasto</h2>
+      <p>A Blender compositor that paints in camera space. Change the framing to change the strokes, or use a mask to keep a face in finer detail.</p>
+      <nav class="project-links" aria-label="Impasto">
+        <a href="https://nostalume.github.io/impasto/">Try the comparison ↗</a>
+        <a href="https://github.com/nostalume/impasto/releases">Releases ↗</a>
+      </nav>
+    </div>
+    {{ partial "impasto.html" . }}
+  </section>
+  <section class="other">
+    <h2>Source and notes</h2>
+    <ul>
+      <li>
+        <h3><a href="https://github.com/nostalume/impasto">Impasto ↗</a></h3>
+        <p>Node groups, example scenes and a guide to the painting process.</p>
+        <small>“Poppies &amp; Citrus” by <a href="https://github.com/nostalume/impasto">Impasto contributors, Impasto 0.5</a>.
+          Resized and converted to WebP under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small>
+      </li>
+      <li>
+        <h3><a href="https://github.com/nostalume/noteloom">Noteloom ↗</a></h3>
+        <p>My working notes, source references and manuscripts in Markdown and Typst.</p>
+      </li>
+      {{ range hugo.Data.portfolio }}
+        {{ if not (in (slice "impasto" "noteloom") (lower .name)) }}
+          <li>
+            <h3><a href="{{ .url }}">{{ .name }} ↗</a></h3>
+            {{ with .description }}<p>{{ . }}</p>{{ end }}
+            <div class="project-links">
+              {{ with .homepage }}<a href="{{ . }}">Website ↗</a>{{ end }}
+              {{ if .version }}<a href="{{ .release }}">{{ .version }} ↗</a>{{ end }}
+              {{ with .license }}{{ if ne . "NOASSERTION" }}<small>{{ . }}</small>{{ end }}{{ end }}
+            </div>
+          </li>
+        {{ end }}
+      {{ end }}
+    </ul>
+  </section>
+</div>
+{{ end }}

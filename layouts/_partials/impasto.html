@@ -1,0 +1,15 @@
+{{- with resources.Get "impasto.png" -}}
+  {{- $small := .Resize "640x webp q86" -}}
+  {{- $large := .Resize "1280x webp q88" -}}
+  <figure class="feature">
+    <a href="https://nostalume.github.io/impasto/">
+      <img width="{{ $large.Width }}" height="{{ $large.Height }}"
+        alt="Red poppies, lemons and a blue jug, rendered with the Impasto brush filter"
+        src="{{ $large.RelPermalink }}" srcset="{{ $small.RelPermalink }} 640w, {{ $large.RelPermalink }} 1280w"
+        sizes="(max-width: 760px) 100vw, (max-width: 1150px) 52vw, 620px" fetchpriority="high">
+      <span class="caption"><strong>Impasto</strong> <span>Oil painting in Blender</span>
+        <span class="caption-action">View project <span aria-hidden="true">↗</span></span>
+      </span>
+    </a>
+  </figure>
+{{- end -}}

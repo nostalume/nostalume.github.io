@@ -1,17 +1,48 @@
-**English** | **[简体中文](README-cn.md)**
+# Nostalume
 
-# [Nexus Blog](https://nostalume.github.io/Nexus-Blog/)
+[简体中文](README.zh.md) · [Writing and PDF guide](CONTRIBUTION.md)
 
-A static blog platform built with [Hugo](https://gohugo.io/) and the [PaperMod](https://github.com/adityatelange/hugo-PaperMod) theme.
+A personal site for writing, research and creative software. Hugo renders
+articles with PaperMod. Impasto and Noteloom keep their own repositories.
 
-If you want to share something, see **contributing**!
+## Run locally
 
-## Contributing
+Use Python 3.11 or later, standard Hugo 0.172.4 and the Go version in
+[go.mod](go.mod) or newer. The Python script uses only the standard library.
+Replace `python` with `python3` if needed.
 
-Bug reports, contributions and forks are welcome. All bugs or other forms of discussion happen on [Discussions](https://github.com/nostalume/Nexus-Blog/discussions).
+```sh
+python build.py
+go test ./... -count=1
+python -m unittest discover -s tests
+hugo server
+```
 
-See more at [Contributing](./CONTRIBUTION.md)!
+The first command downloads one public Noteloom snapshot, discovers public
+projects, prepares the ignored `.generated/` inputs and builds `public/`.
+Publish only the contents of `public/`. Running Hugo alone reuses the last
+prepared inputs.
 
-## License
+To use a local checkout without fetching project data, run
+`python build.py --notes ../noteloom --offline`. This reads committed HEAD.
+Hugo still needs the pinned theme in the Go cache on first use.
+Add `--prepare` to update inputs without building pages.
 
-[Apache 2.0 License](./LICENSE) - Copyright (C) 2025 by Nostalgia and [Contributors](https://github.com/nostalume/Nexus-Blog/graphs/contributors)
+## Publication
+
+- Use `site = true` in a note's TOML header. See the [guide](CONTRIBUTION.md)
+  for sections, files, URLs and withdrawal.
+- Add the `portfolio` topic to a public, non-fork repository owned by
+  [nostalume](https://github.com/nostalume) to list it at the next refresh.
+  Impasto and Noteloom are permanent editorial selections.
+- [Site](.github/workflows/site.yml) validates pull requests. Main pushes,
+  manual runs on main and the daily schedule can deploy changed output.
+  A separate repository needs its own authorization to request a dispatch.
+  No cross-repository credentials are part of this site.
+
+## Credits
+
+Site code is under [Apache 2.0](LICENSE). The [Impasto study](assets/impasto.png)
+is “Poppies & Citrus” by [Impasto contributors, Impasto 0.5](https://github.com/nostalume/impasto),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Hugo resizes and converts the study to WebP for display.

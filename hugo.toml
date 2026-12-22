@@ -1,5 +1,5 @@
-baseURL = "https://nostalume.github.io/Nexus-Blog/"
-title = "Nexus"
+baseURL = "https://nostalume.github.io/"
+title = "Nostalume"
 locale = "en-US"
 defaultContentLanguage = "en"
 enableRobotsTXT = true
@@ -20,58 +20,62 @@ ignoreLogs = ['warning-goldmark-raw-html']
     target = "data"
 
 [params]
-  description = "A static blog platform for everyone!"
-  author = ["nostalgia", "creatoy"]
-  showShareButtons = true
+  description = "Notes on physics and software, and tools for digital painting."
+  author = ["Nostalume"]
+  mainSections = ["posts", "research", "pdf"]
   showReadingTime = true
   showCodeCopyButtons = true
   showToC = true
   showBreadCrumbs = true
+  defaultTheme = "auto"
 
-  [params.profileMode]
-    enabled = true
-    title = "Nexus"
+  [params.assets]
+    favicon = "mark.svg"
+    favicon16x16 = "mark.svg"
+    favicon32x32 = "mark.svg"
+    apple_touch_icon = "mark.svg"
 
-    [[params.profileMode.buttons]]
-      name = "Posts"
-      url = "posts"
+  [params.label]
+    icon = "mark.svg"
+    iconHeight = 33
 
-    [[params.profileMode.buttons]]
-      name = "Tag"
-      url = "tag"
+  [params.footer]
+    text = "[GitHub](https://github.com/nostalume)"
 
-    [[params.profileMode.buttons]]
-      name = "Archives"
-      url = "archives"
+  [params.search]
+    fields = ["title", "summary", "content", "tag"]
 
-    [[params.profileMode.buttons]]
-      name = "Search"
-      url = "search"
-
-  [[params.socialIcons]]
-    name = "Github"
-    url = "https://github.com/nostalume/Nexus-Blog"
-
-  [params.fuseOpts]
-    isCaseSensitive = false
-    shouldSort = true
-    location = 0
-    distance = 1_000
-    threshold = 0.4
-    minMatchCharLength = 0
-    keys = ["title", "permalink", "summary", "content"]
+[menus]
+  [[menus.main]]
+    name = "Writing"
+    pageRef = "/posts"
+    weight = 1
+  [[menus.main]]
+    name = "Research"
+    pageRef = "/research"
+    weight = 2
+  [[menus.main]]
+    name = "Projects"
+    pageRef = "/projects"
+    weight = 3
+  [[menus.main]]
+    name = "About"
+    pageRef = "/about"
+    weight = 4
+  [[menus.main]]
+    name = "Search"
+    pageRef = "/search"
+    weight = 5
 
 [outputs]
   home = ["HTML", "RSS", "JSON"]
 
 [markup]
-  [markup.goldmark]
-    [markup.goldmark.extensions]
-      [markup.goldmark.extensions.passthrough]
-        enable = true
-        [markup.goldmark.extensions.passthrough.delimiters]
-          block = [['\[', '\]'], ['$$', '$$']]
-          inline = [['\(', '\)'], ['$', '$']]
+  [markup.goldmark.extensions.passthrough]
+    enable = true
+    [markup.goldmark.extensions.passthrough.delimiters]
+      block = [['\[', '\]'], ['$$', '$$']]
+      inline = [['\(', '\)'], ['$', '$']]
 
 [taxonomies]
   tag = "tag"

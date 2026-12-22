@@ -6,10 +6,10 @@ hiddenInRss = true
 searchHidden = true
 +++
 
-I’m Nostalume. I write about physics, build software and paint digitally.
+Nostalume is a personal collection of notes on physics, software and digital painting.
 
-In [Noteloom](https://github.com/nostalume/noteloom), I keep questions, derivations and drafts together. A few of those notes make their way into the [research section]({{< relref "/research" >}}).
+[Noteloom](https://github.com/nostalume/noteloom) contains drafts, derivations and references. Selected notes appear in [Research]({{< relref "/research" >}}).
 
-[Impasto](https://nostalume.github.io/impasto/) grew out of a question about painting. If you move the camera, where should the next brushstroke go? The interactive study shows how the same image changes when the strokes get broader, or the paint gets thinner.
+[Impasto](https://nostalume.github.io/impasto/) began with a question about painting in Blender. When the camera moves, where should the next brushstroke go?
 
-You can find my work on [GitHub](https://github.com/nostalume) or read through the [archive]({{< relref "/archives" >}}).
+[Archive]({{< relref "/archives" >}}) · [GitHub](https://github.com/nostalume)

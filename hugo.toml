@@ -35,10 +35,6 @@ ignoreLogs = ['warning-goldmark-raw-html']
     favicon32x32 = "mark.svg"
     apple_touch_icon = "mark.svg"
 
-  [params.label]
-    icon = "mark.svg"
-    iconHeight = 33
-
   [params.footer]
     text = "[GitHub](https://github.com/nostalume)"
 

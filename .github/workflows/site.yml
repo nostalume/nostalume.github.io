@@ -39,6 +39,7 @@ jobs:
         run: python3 -m unittest discover -s tests
       - name: Build from committed notes and public project metadata
         env:
+          SITE_GITHUB_TOKEN: ${{ github.token }}
           SITE_REPO: ${{ github.event.repository.name }}
         run: |
           url="https://nostalume.github.io/"

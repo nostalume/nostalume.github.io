@@ -179,6 +179,16 @@ class Publication(unittest.TestCase):
         self.assertEqual([p["name"] for p in entries], ["one"])
         self.assertEqual(entries[0]["version"], "")
 
+    def test_api_token_is_optional_and_never_forwarded(self):
+        for token in ("", "test"):
+            with (patch.object(build, "API_TOKEN", token),
+                  patch.object(build, "download", return_value=b"[]") as get):
+                self.assertEqual(build.github("users/nostalume/repos"), [])
+                request = get.call_args.args[0]
+                self.assertEqual(request.host, "api.github.com")
+                self.assertEqual(request.get_header("Authorization"), "Bearer test" if token else None)
+                self.assertNotIn("Authorization", request.headers)  # Headers copied on redirect.
+
     @patch("build.time.sleep")
     def test_network_interruption(self, sleep):
         with patch.object(build, "urlopen", side_effect=[ConnectionResetError(), io.BytesIO(b"[]")]):

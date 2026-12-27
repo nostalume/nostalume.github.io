@@ -22,6 +22,8 @@ from urllib.request import Request, urlopen
 import legacy_urls
 
 ROOT = Path(__file__).resolve().parent
+# Keep the workflow's read token out of Hugo, Typst and other child processes.
+API_TOKEN = os.environ.pop("SITE_GITHUB_TOKEN", "")
 EXCLUDED = {"sources", "manus"}
 IMAGES = {".avif", ".gif", ".jpg", ".jpeg", ".png", ".svg", ".webp"}
 SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
@@ -377,6 +379,8 @@ def github(path):
     request = Request("https://api.github.com/" + path, headers={
         "Accept": "application/vnd.github+json", "User-Agent": "nostalume-site",
     })
+    if API_TOKEN:
+        request.add_unredirected_header("Authorization", "Bearer " + API_TOKEN)
     return json.loads(download(request))
 
 

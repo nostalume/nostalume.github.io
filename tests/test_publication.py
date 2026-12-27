@@ -163,6 +163,7 @@ class Publication(unittest.TestCase):
         self.prepare()
         old = self.out / "research/special-relativity/index.md"
         self.assertIn("posts/nostalgia/physics/sr/", old.read_text(encoding="utf-8"))
+        self.assertNotIn(b"\r", old.read_bytes())
         self.write("special-relativity.md", note("site = false"))
         self.commit()
         self.prepare()
@@ -356,6 +357,8 @@ class Publication(unittest.TestCase):
             self.assertTrue((old / path / "index.html").is_file())
         self.assertIn((original + "tag/physics/", base + "tag/physics/"), entries("tag/"))
         self.assertFalse((old / "posts/new/index.html").exists())
+        for name in ("index.html", "index.xml"):
+            self.assertNotIn(b"\r", (old / name).read_bytes())
         sr = (original + article, base + article)
         for path in ("", "research/", "Nexus-Blog/", "Nexus-Blog/posts/", "Nexus-Blog/tag/physics/"):
             self.assertEqual(entries(path).count(sr), 1)

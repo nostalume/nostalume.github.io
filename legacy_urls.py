@@ -21,7 +21,7 @@ def redirect(folder, target):
 <script>location.replace("/{target}" + location.search + location.hash)</script>
 <noscript><meta http-equiv="refresh" content="0;url=/{target}"></noscript>
 <a href="/{target}">Continue to Nostalume</a></html>
-""", encoding="utf-8")
+""", encoding="utf-8", newline="\n")
 
 
 def include_relativity(posts, home, base):
@@ -38,6 +38,10 @@ def include_relativity(posts, home, base):
     posts.extend(items)
     if items[0] is article and posts.find("lastBuildDate") is not None:
         posts.find("lastBuildDate").text = article.findtext("pubDate")
+
+
+def write_feed(path, feed):
+    path.write_bytes(ET.tostring(feed.getroot(), encoding="utf-8", xml_declaration=True))
 
 
 def preserve(public):
@@ -71,10 +75,10 @@ def preserve(public):
             if link in guids:
                 item.find("guid").text = guids[link]
         if not prefix:
-            feed.write(source, encoding="utf-8", xml_declaration=True)
+            write_feed(source, feed)
         if path in FEEDS:
             if path == "posts/":
                 include_relativity(channel, home.find("channel"), base)
             self_link = channel.find(f"{{{ATOM}}}link[@rel='self']")
             self_link.set("href", old_url + path + "index.xml")
-            feed.write(old / path / "index.xml", encoding="utf-8", xml_declaration=True)
+            write_feed(old / path / "index.xml", feed)

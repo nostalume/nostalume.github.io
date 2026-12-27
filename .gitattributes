@@ -1,0 +1,3 @@
+# Keep Hugo text inputs identical across Windows previews and Linux builds.
+content/**/*.md text eol=lf
+static/**/*.svg text eol=lf

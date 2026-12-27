@@ -321,7 +321,7 @@ def select(archive, target, notes, revision, work, online=False):
                         fields[name] = "Lorentz transformations, spacetime symmetry and four-vector dynamics."
                 header = "".join(f"{key} = {json.dumps(value)}\n" for key, value in fields.items())
                 text = text.replace("+++\n", "+++\n" + header, 1)
-            (dest / "index.md").write_text(text, encoding="utf-8")
+            (dest / "index.md").write_text(text, encoding="utf-8", newline="\n")
 
             attachments = meta.get("attachments", [])
             if not isinstance(attachments, list):

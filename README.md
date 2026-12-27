@@ -54,6 +54,11 @@ Add `--prepare` to update inputs without building pages.
   A separate repository needs its own authorization to request a dispatch.
   No cross-repository credentials are part of this site.
 
+## Equations
+
+Hugo renders [LaTeX formulas](CONTRIBUTION.md#mathematics) to MathML at build time.
+Use `$...$` inline and `$$...$$` for displays. Readers need no external script.
+
 ## Existing links and subscriptions
 
 The workflow selects the base URL from the repository name. To test both

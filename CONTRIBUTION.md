@@ -63,8 +63,17 @@ Use `![Figure](assets/figure.png)` in the text. Declare other downloads as
 `[Download data](./results.csv)`. Explicit attachments and images must resolve
 inside the bundle. Keep private material outside the bundle.
 
-MathJax loads for standard math delimiters or an explicit `math = true`.
-Use `$...$` or `\(...\)` inline and `$$...$$` or `\[...\]` for displays.
+## Mathematics
+
+Use `$...$` or `\(...\)` inline. Put `$$...$$` or `\[...\]` on separate
+lines for a display. Hugo converts formulas to MathML during the build.
+Reading equations works offline in a browser with MathML support. No page
+flag or script is needed. Wrap literal examples in backticks.
+
+For several rows, use `aligned` or `gathered`. Existing notes with bare
+`\\` row breaks and the aliases `\lrarr`, `\plusmn` and `\bold` are supported.
+If a formula fails, the build reports its source location. Check the
+[KaTeX command list](https://katex.org/docs/supported.html) before publishing.
 
 ## PDF reading page
 

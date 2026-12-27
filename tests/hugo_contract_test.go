@@ -25,17 +25,17 @@ func TestValidContentContract(t *testing.T) {
 		`href=".github/workflows/example.yml"`,
 		`src="https://example.com/remote.png"`,
 		`href="https://example.com/reference"`,
-		`mathjax@4.1.3/tex-chtml.js`,
+		`<mfrac>`, `<mtable`, `<mo>↔</mo>`, `<mo>±</mo>`, `<code>$literal$</code>`,
 	} {
 		if !strings.Contains(markdown, expected) {
 			t.Errorf("Markdown output missing %q", expected)
 		}
 	}
-	if strings.Contains(markdown, "typeset: false") {
-		t.Error("MathJax disables initial typesetting")
+	if strings.Count(markdown, "<math ") != 5 || strings.Count(markdown, `display="block"`) != 3 {
+		t.Error("expected two inline and three display formulas rendered as MathML")
 	}
-	if !strings.Contains(markdown, `$p = mv$`) {
-		t.Error("Markdown output does not preserve single-dollar math for MathJax")
+	if strings.Contains(markdown, "MathJax") || strings.Contains(markdown, "$p = mv$") {
+		t.Error("math still needs client-side rendering")
 	}
 	styles := readGeneratedStyles(t, outputDir)
 	normalizedStyles := strings.ToLower(styles)
@@ -45,8 +45,8 @@ func TestValidContentContract(t *testing.T) {
 		}
 	}
 	plainPage := readOutput(t, outputDir, "posts", "target", "index.html")
-	if strings.Contains(plainPage, "MathJax-script") {
-		t.Error("page without math opt-in loads MathJax")
+	if strings.Contains(plainPage, "<math ") || strings.Contains(plainPage, "MathJax") {
+		t.Error("unexpected math on a plain page")
 	}
 
 	for _, resource := range [][]string{
@@ -78,6 +78,7 @@ func TestInvalidContentContract(t *testing.T) {
 		files       map[string]string
 		message     string
 	}{
+		{name: "invalid-math", body: `Broken $\frac{1}{$`, message: "Invalid math at"},
 		{name: "missing-image", body: `![Missing](missing.png)`, message: `required image resource "missing.png"`},
 		{name: "missing-attachment", body: `[Missing](./missing.dataset)`, message: `required attachment resource "./missing.dataset"`},
 		{name: "missing-pdf", frontMatter: "type: pdf\ndocument: missing.pdf\n", message: `required PDF resource "missing.pdf"`},

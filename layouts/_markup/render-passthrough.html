@@ -1,0 +1,17 @@
+{{- $block := eq .Type "block" -}}
+{{- $macros := dict "\\lrarr" "\\leftrightarrow" "\\plusmn" "\\pm" "\\bold" "\\mathbf{#1}" -}}
+{{- $tex := strings.TrimSpace .Inner -}}
+{{- /* Older notes separate display rows with \\ without an explicit environment. */ -}}
+{{- if and $block (strings.Contains $tex "\\\\") (not (strings.Contains $tex "\\begin{")) -}}
+  {{- $tex = printf "\\begin{gathered}%s\\end{gathered}" $tex -}}
+{{- end -}}
+{{- $options := dict "displayMode" $block "macros" $macros "output" "mathml" -}}
+{{- with try (transform.ToMath $tex $options) -}}
+  {{- with .Err -}}
+    {{- errorf "Invalid math at %s: %s" $.Position . -}}
+  {{- else -}}
+    {{- if $block }}<div class="math-display">{{ end -}}
+    {{- .Value -}}
+    {{- if $block }}</div>{{ end -}}
+  {{- end -}}
+{{- end -}}

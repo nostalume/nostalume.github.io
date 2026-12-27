@@ -14,7 +14,17 @@
   word-break: normal;
 }
 
-.post-content mjx-container[display="true"] {
+.post-content .math-display {
+  margin: 1em 0;
+  padding: .35em 0;
   overflow-x: auto;
-  overflow-y: hidden;
+}
+
+.post-content .math-display .katex {
+  display: block;
+  min-width: max-content;
+}
+
+.post-content math {
+  font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", math;
 }

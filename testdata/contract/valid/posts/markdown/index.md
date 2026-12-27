@@ -16,6 +16,13 @@ $$
 a^2 + b^2 = c^2
 $$
 
+$$
+\bold{v} \lrarr u \\
+w = \plusmn 1
+$$
+
+Keep `$literal$` as code.
+
 ![Bundle diagram](diagram.svg "Root image")
 
 ![Bundle diagram with query](diagram.svg?variant=contract#preview)

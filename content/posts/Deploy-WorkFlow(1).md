@@ -59,21 +59,16 @@ question_answer.md
 config.yml
 ```
 
-Here is a part of the demonstration:
+In `config.yml`, direct visitors to the three templates. A separate contact
+link is useful only when questions go to another active support channel.
+
 ```yaml
 blank_issues_enabled: false
-contact_links:
-  - name: Report Issue
-    url: https://github.com/nostalume/Nexus-Blog/issues/new
-    description: Report a bug or request a feature
-  - name: Github Discussions
-    url: https://github.com/nostalume/Nexus-Blog/discussions
-    description: Ask a question or start a discussion
 ```
 
 ### Action
 
-An automated action can be used for deployment, test coverage in PRs, etc. Currently, we set `deploy` and `pr-validate` for these two cases.
+An automated action can be used for deployment, test coverage in PRs, etc. This example uses the original `deploy` and `pr-validate` workflows.
 
 Actions can be decomposed into the following main components:
 ```yaml

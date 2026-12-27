@@ -94,9 +94,11 @@ site uses the date of the latest commit to the entry file in UTC.
 )) <publication>
 ```
 
-Use distinct slugs for independently published editions. Removing the
-declaration or setting `site: false` withdraws that edition on the next
-successful build. Published filenames are `index.html` and `paper.pdf`.
+Use distinct slugs for independently published editions. Remove the entire
+publication declaration to withdraw a manuscript. A valid entry can also use
+`site: false`. Typst still has to evaluate a marked entry to read that setting,
+so a syntax error there can prevent the update. A successful deployment removes
+the withdrawn page and PDF from the website. Published filenames are `index.html` and `paper.pdf`.
 Search uses the page title and optional summary.
 
 Typst 0.15.1 reads the selected entry in an isolated copy of the committed
@@ -110,7 +112,38 @@ builds. A failed compilation stops the update. Source code and generated
 PDFs stay separate. Save an exact copy separately if a particular historical
 rendering must survive changes to the source, fonts or typesetter.
 
+## Reading fonts
+
+With a marked Typst entry, an online build caches [Noto Serif SC and Noto Sans SC](https://github.com/notofonts/noto-cjk)
+and [TeX Gyre Termes](https://ctan.org/pkg/tex-gyre) in `.fonts/` (about 43 MB).
+The build checks the pinned file digests and uses this directory with the
+embedded Typst fonts. No system installation is needed. To populate the cache
+for a local checkout, run `python build.py --notes ../noteloom` with those
+entries selected. Offline previews without a cache use installed fonts and
+may paginate differently. Refresh a damaged cache by building online.
+
+If an entry calls for a font unavailable to the site, check the warning and
+inspect the rendered PDF. To keep local print settings, use the site input
+when passing fonts to Manus. For example, inside the existing `fonts` dictionary,
+preserve your math settings and add this spread.
+
+```typst
+..if sys.inputs.at("site", default: "false") == "true" {
+  (main: "Libertinus Serif", cjk: "Noto Serif SC",
+   head: ("Libertinus Serif", "Noto Sans SC"))
+} else { (:) },
+```
+
+The build passes `site=true` for typesetting. Only publication metadata selects
+the entry. The print build can omit this input.
+
 ## Check a change
+
+Read the selected source paths, page URLs and downloads in the terminal.
+After the first run, changes compare prepared files against the previous
+successful local preparation, including images and rebuilt PDFs. The report
+does not inspect the live site. A failed preparation leaves the last inputs
+in place. If two entries claim one URL, set distinct slugs and run again.
 
 Run `python build.py --notes ../noteloom --offline`, `go test ./... -count=1`
 and `python -m unittest discover -s tests`. Inspect the page, its downloads,

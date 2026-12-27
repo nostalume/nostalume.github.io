@@ -1,7 +1,10 @@
 """Assemble the public Hugo inputs from one committed Noteloom snapshot."""
 import argparse
+import hashlib
 import io
 import json
+import os
+from collections import Counter
 from http.client import IncompleteRead
 from datetime import date, datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -45,7 +48,7 @@ def asset_path(value):
     return path
 
 
-def destination(src, meta, target, default_section):
+def destination(src, meta, target, default_section, pages):
     section = meta.get("section", default_section)
     if section not in ("writing", "research"):
         raise ValueError(f"{src}: unknown section {section!r}")
@@ -58,10 +61,16 @@ def destination(src, meta, target, default_section):
     folder = "posts" if section == "writing" else "research"
     dest = target / folder / slug
     native = ROOT / "content" / folder / slug
-    if dest.exists() or native.exists() or native.with_suffix(".md").exists():
-        raise ValueError(f"{src}: duplicate route {folder}/{slug}")
+    route = f"{folder}/{slug}"
+    other = pages.get(route, {}).get("source")
+    for path in (native, native.with_suffix(".md")):
+        if path.exists():
+            other = path.relative_to(ROOT).as_posix()
+    if other:
+        raise ValueError(f"{src} and {other}: duplicate route /{route}/. Set distinct slug values.")
+    pages[route] = dict(source=str(src), url=f"/{route}/", title=meta["title"], downloads=[])
     dest.mkdir(parents=True)
-    return dest
+    return dest, pages[route]
 
 
 def regular_files(reader):
@@ -105,6 +114,45 @@ def manuscript_sources(reader, root, notes, revision):
         unpack_sources(archive, root / "manus")
 
 
+# Reading copies use the same font files on the author’s machine and in CI.
+NOTO = ("https://raw.githubusercontent.com/notofonts/noto-cjk/"
+        "f8d157532fbfaeda587e826d4cd5b21a49186f7c/")
+TERMES = "https://mirrors.ctan.org/fonts/tex-gyre/opentype/"
+FONTS = {
+    NOTO + "Serif/Variable/TTF/Subset/NotoSerifSC-VF.ttf":
+        "5326cfb097e3ab26fcb39329752b5c0a439bf8d5c4649520e4b492939c352a09",
+    NOTO + "Sans/Variable/TTF/Subset/NotoSansSC-VF.ttf":
+        "d68bafcb48a2707749396aa12bbbd833cb70401f3a9a689fd2902c7e0d295964",
+    TERMES + "texgyretermes-regular.otf":
+        "cc3fe7c707b81428d23d54df3eadd9228a2bf6a4d43125d94df56f5f63134659",
+    TERMES + "texgyretermes-bold.otf":
+        "2fb3e952065fa153c7e4e64e04b98b9d79225739b6025aa3f0f0782d299ff61e",
+    TERMES + "texgyretermes-italic.otf":
+        "6dd103a1672e50568cd2f8a706ccd48443d44d7d073a59d2286f4e6f746575d6",
+    TERMES + "texgyretermes-bolditalic.otf":
+        "1bf6af99cb0e26c12951317032d79b96ae009551e59ccf02a5b24f325ecfec87",
+}
+
+
+def reading_fonts(online):
+    cache = ROOT / ".fonts"
+    if not online and not cache.is_dir():
+        print("Offline preview uses installed fonts. Build once online to cache the reading fonts.")
+        return []
+    cache.mkdir(exist_ok=True)
+    for url, digest in FONTS.items():
+        path = cache / url.rsplit("/", 1)[1]
+        if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
+            continue
+        if not online:
+            raise ValueError(f"{path.name} is missing or changed. Refresh the font cache online.")
+        data = download(url)
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError(f"{path.name} does not match its pinned font checksum")
+        path.write_bytes(data)
+    return ["--ignore-system-fonts", "--font-path", cache]
+
+
 def entry_date(src, notes, revision):
     if notes is None:
         query = urlencode({"sha": revision, "path": str(src), "per_page": 1})
@@ -116,16 +164,28 @@ def entry_date(src, notes, revision):
     return datetime.fromisoformat(local).astimezone(timezone.utc).date().isoformat()
 
 
-def typeset(src, root, target, notes, revision):
+def typst_messages(result, root):
+    return result.stderr.replace("\\\\?\\", "").replace(str(root) + os.sep, "").strip()
+
+
+def typeset(src, root, target, notes, revision, pages, fonts):
     """Only explicit publication metadata can turn a Typst entry into a page."""
-    entry = root / src
+    entry = str(src)
     expr = "(flags: query(<publication>).map(it => it.value), titles: query(title).map(it => it.body))"
     if not shutil.which("typst"):
         raise RuntimeError(f"{src}: install Typst 0.15.1 to build selected manuscripts")
-    args = ["--root", root, "--input", "personal=false"]
-    info = json.loads(subprocess.check_output(
-        ["typst", "eval", *args, "--in", entry, "--format", "json", expr], cwd=root
-    ))
+    args = ["--root", root, "--input", "personal=false", "--input", "site=true",
+            "--diagnostic-format", "short", *fonts]
+    result = subprocess.run(
+        ["typst", "eval", *args, "--in", entry, "--format", "json", expr],
+        cwd=root, capture_output=True, encoding="utf-8",
+    )
+    if result.returncode:
+        raise RuntimeError(
+            f"{src}: could not read publication metadata. To withdraw a broken entry, "
+            f"remove the entire <publication> declaration.\n{typst_messages(result, root)}"
+        )
+    info = json.loads(result.stdout)
     flags = info["flags"]
     if not flags:
         return False
@@ -141,24 +201,44 @@ def typeset(src, root, target, notes, revision):
             title = body.get("text")
     if not isinstance(title, str) or not title.strip():
         raise ValueError(f"{src}: provide a plain title in the publication metadata")
-    published = date.fromisoformat(meta.get("date") or entry_date(src, notes, revision))
+    try:
+        published = date.fromisoformat(meta.get("date") or entry_date(src, notes, revision))
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{src}: use a date like 2026-01-20") from error
     summary = meta.get("summary", "")
     if not isinstance(summary, str):
         raise ValueError(f"{src}: use a plain string for summary")
-    dest = destination(src, meta, target, "research")
+    dest, page = destination(src, dict(meta, title=title), target, "research", pages)
+    page["downloads"].append("paper.pdf")
+    if not meta.get("date"):
+        page["date"] = f"{published} (entry commit)"
     # Keep unchanged PDFs stable across scheduled builds.
     stamp = (published - date(1970, 1, 1)).days * 86400
-    subprocess.run(["typst", "compile", *args, "--creation-timestamp", str(stamp),
-                    entry, dest / "paper.pdf"], cwd=root, check=True)
+    result = subprocess.run(
+        ["typst", "compile", *args, "--creation-timestamp", str(stamp),
+         entry, dest / "paper.pdf"],
+        cwd=root, stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
+    )
+    messages = typst_messages(result, root)
+    if result.returncode:
+        raise RuntimeError(f"{src}: PDF compilation failed\n{messages}")
+    missing = sorted(set(re.findall(r"unknown font family: (.+)", messages)))
+    if missing:
+        print(f"Warning  {src} uses fallback fonts for {', '.join(missing)}")
+    warnings = Counter(
+        re.sub(r":\d+:\d+: warning:", ": warning:", line) if line.startswith("@preview/") else line
+        for line in messages.splitlines() if line and "unknown font family:" not in line
+    )
+    for line, count in warnings.items():
+        print(line + (f" ({count} occurrences)" if count > 1 else ""))
     header = dict(title=title, date=published.isoformat(), type="pdf", document="paper.pdf",
                   showReadingTime=False, description=summary, summary=summary)
     (dest / "index.md").write_text(json.dumps(header, ensure_ascii=False), encoding="utf-8")
-    return True
 
 
-def select(archive, target, notes, revision, work):
+def select(archive, target, notes, revision, work, online=False):
     """Read tracked regular files only. Never mount a whole source directory."""
-    chosen = []
+    pages = {}
     with tarfile.open(fileobj=io.BytesIO(archive)) as reader:
         files = {p: m for p, m in regular_files(reader) if visible(p)}
         papers = []
@@ -181,16 +261,16 @@ def select(archive, target, notes, revision, work):
             if not meta.get("title") or not meta.get("date"):
                 raise ValueError(f"{src}: title and date are required")
             bundle = src.name == "index.md"
-            dest = destination(src, meta, target, "research" if legacy else "writing")
+            dest, page = destination(src, meta, target, "research" if legacy else "writing", pages)
             if legacy:
                 fields = {"url": "posts/nostalgia/physics/sr/"}
+                page["url"] = "/" + fields["url"]
                 for name in ("summary", "description"):
                     if name not in meta:
                         fields[name] = "Lorentz transformations, spacetime symmetry and four-vector dynamics."
                 header = "".join(f"{key} = {json.dumps(value)}\n" for key, value in fields.items())
                 text = text.replace("+++\n", "+++\n" + header, 1)
             (dest / "index.md").write_text(text, encoding="utf-8")
-            chosen.append(str(src))
 
             attachments = meta.get("attachments", [])
             if not isinstance(attachments, list):
@@ -201,6 +281,7 @@ def select(archive, target, notes, revision, work):
                 if doc.suffix.lower() != ".pdf":
                     raise ValueError(f"{src}: document must name a PDF")
                 resources.add(doc)
+            page["downloads"] = sorted(str(item) for item in resources)
             if resources and not bundle:
                 raise ValueError(f"{src}: use an index.md bundle for files")
             if bundle:
@@ -216,10 +297,10 @@ def select(archive, target, notes, revision, work):
                 output.write_bytes(reader.extractfile(files[source]).read())
         if papers:
             manuscript_sources(reader, work, notes, revision)
+            fonts = reading_fonts(online)
             for src in papers:
-                if typeset(src, work, target, notes, revision):
-                    chosen.append(str(src))
-    return chosen
+                typeset(src, work, target, notes, revision, pages, fonts)
+    return pages
 
 
 def download(url):
@@ -267,7 +348,43 @@ def portfolio():
         page += 1
 
 
-def prepare(notes, online):
+def publication_report(stage, generated, pages, prefix):
+    """Compare prepared inputs, including changed figures and compiled dependencies."""
+    previous = generated / "selection.json"
+    known = previous.is_file()
+    old = json.loads(previous.read_text(encoding="utf-8")) if known else {}
+    current = {}
+    for key, page in pages.items():
+        folder = stage / "content" / key
+        files = {}
+        for path in folder.rglob("*"):
+            if path.is_file():
+                with path.open("rb") as stream:
+                    files[path.relative_to(folder).as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
+        current[page["url"]] = dict(page, files=files)
+    (stage / "selection.json").write_text(json.dumps(current), encoding="utf-8")
+
+    lines = ["Compared with the last local preparation" if known else "Initial local selection"]
+    for url, page in sorted(current.items()):
+        before = old.get(url)
+        status = "Selected" if not known else "Added"
+        if before:
+            status = "Unchanged" if before["files"] == page["files"] else "Updated"
+        lines.append(f"  {status}  {page['title']}  {prefix}{url}")
+        lines.append("    " + page["source"] + ("  " + page["date"] if page.get("date") else ""))
+        lines.extend("    " + prefix + url + name for name in page["downloads"])
+    for url, page in sorted(old.items()):
+        if url not in current:
+            lines.append(f"  Withdrawn  {page['title']}  {prefix}{url}")
+            lines.append("    " + page["source"])
+        remaining = current.get(url, {}).get("downloads", [])
+        for name in page["downloads"]:
+            if name not in remaining:
+                lines.append(f"    Withdrawn  {prefix}{url}{name}")
+    return "\n".join(lines)
+
+
+def prepare(notes, online, base_url=""):
     generated = ROOT / ".generated"
     if generated.is_symlink() or (generated.exists() and not (generated / "revision").is_file()):
         raise ValueError("Unrecognized .generated directory")
@@ -288,11 +405,11 @@ def prepare(notes, online):
         stage = temp / "new"
         (stage / "content").mkdir(parents=True)
         (stage / "data").mkdir()
-        chosen = select(archive, stage / "content", notes, revision, temp / "typesetting")
+        chosen = select(archive, stage / "content", notes, revision, temp / "typesetting", online)
         projects = portfolio() if online else []
         (stage / "data/portfolio.json").write_text(json.dumps(projects), encoding="utf-8")
         (stage / "revision").write_text(revision + "\n", encoding="ascii")
-        print(f"Noteloom {revision} | {len(chosen)} entries | {len(projects)} projects")
+        report = publication_report(stage, generated, chosen, urlsplit(base_url).path.rstrip("/"))
         if generated.exists():
             generated.rename(temp / "previous")
         try:
@@ -301,6 +418,8 @@ def prepare(notes, online):
             if (temp / "previous").exists():
                 (temp / "previous").rename(generated)
             raise
+        print(f"Noteloom {revision} | pages {len(chosen)} | projects {len(projects)}")
+        print(report, flush=True)
 
 
 def main():
@@ -312,7 +431,7 @@ def main():
     args = parser.parse_args()
     if args.offline and not args.notes:
         parser.error("--offline requires --notes")
-    prepare(args.notes, not args.offline)
+    prepare(args.notes, not args.offline, args.base_url or "")
     if not args.prepare:
         command = ["hugo", "--gc", "--minify", "--panicOnWarning",
                    "--printPathWarnings", "--cleanDestinationDir"]
@@ -322,4 +441,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ValueError, RuntimeError, OSError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f"Build failed. No changes or withdrawals deployed.\n{error}") from error

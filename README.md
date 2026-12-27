@@ -9,7 +9,7 @@ articles with PaperMod. Impasto and Noteloom keep their own repositories.
 
 Use Python 3.11 or later, standard Hugo 0.172.4 and the Go version in
 [go.mod](go.mod) or newer. The Python script uses only the standard library. Selected Typst sources
-also need Typst 0.15.1, their fonts and packages, and the pinned Manus templates.
+also need Typst 0.15.1, their packages and the pinned Manus templates.
 Replace `python` with `python3` if needed.
 
 ```sh
@@ -22,13 +22,17 @@ hugo server
 The first command downloads one public Noteloom snapshot, discovers public
 projects, prepares the ignored `.generated/` inputs and builds `public/`.
 Publish only the contents of `public/`. Running Hugo alone reuses the last
-prepared inputs.
+prepared inputs. The terminal lists the selected sources, reading URLs and
+downloads. Changes refer to the last successful preparation in this checkout.
+A withdrawal takes effect on the website only after a successful deployment.
 
 To use a local checkout without fetching project data, run
 `python build.py --notes ../noteloom --offline`. This reads committed HEAD.
 Hugo still needs the pinned theme in the Go cache on first use.
 Initialize the Manus submodule in the checkout when building local manuscripts.
-For an offline build, cache imported Typst packages in advance.
+For a matching offline preview, first run `python build.py --notes ../noteloom`
+with the manuscripts selected. This warms the [font cache](CONTRIBUTION.md#reading-fonts)
+and imported Typst packages.
 Add `--prepare` to update inputs without building pages.
 
 ## Publication

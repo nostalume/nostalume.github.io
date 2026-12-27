@@ -1,4 +1,6 @@
+import hashlib
 import io
+from contextlib import redirect_stdout
 import json
 from pathlib import Path
 import shutil
@@ -47,6 +49,58 @@ class Publication(unittest.TestCase):
     def prepare(self):
         build.prepare(self.source, False)
 
+    def report(self):
+        with redirect_stdout(io.StringIO()) as log:
+            self.prepare()
+        return log.getvalue()
+
+    def test_report_matches_prepared_routes_and_downloads(self):
+        self.write("special-relativity.md", note("draft = false"))
+        self.write("docs/index.md", note('site = true\nslug = "essay"\ntype = "pdf"\ndocument = "a.pdf"'))
+        self.write("docs/a.pdf", b"first")
+        self.write("unlisted.md", note("draft = true"))
+        self.commit()
+        first = self.report()
+        self.assertIn("/posts/nostalgia/physics/sr/", first)
+        self.assertIn("docs/index.md", first)
+        self.assertIn("/posts/essay/a.pdf", first)
+        self.assertNotIn("unlisted", first)
+        self.assertNotIn("Withdrawn", first)
+        self.assertNotIn(str(self.root), first)
+        self.assertIn("Unchanged", self.report())
+        self.write("docs/a.pdf", b"revision")
+        self.write("special-relativity.md", note("site = false"))
+        self.commit()
+        update = self.report()
+        self.assertIn("Updated", update)
+        self.assertIn("Withdrawn", update)
+        self.assertIn("/posts/nostalgia/physics/sr/", update)
+        self.assertNotIn("Withdrawn", self.report())
+
+    def test_preview_preserves_site_prefix_and_subdirectory_downloads(self):
+        self.write("entry/index.md", note('site = true\nattachments = ["data/results.csv"]'))
+        self.write("entry/data/results.csv", b"data")
+        self.commit()
+        with redirect_stdout(io.StringIO()) as log:
+            build.prepare(self.source, False, "https://example.org/blog/")
+        self.assertIn("/blog/posts/entry/data/results.csv", log.getvalue())
+
+    def test_reading_font_cache(self):
+        font = b"test font"
+        pins = {"https://example.org/body.ttf": hashlib.sha256(font).hexdigest()}
+        with patch.object(build, "FONTS", pins), patch.object(build, "download") as get:
+            get.return_value = font
+            args = build.reading_fonts(True)
+            self.assertIn("--ignore-system-fonts", args)
+            self.assertEqual(build.reading_fonts(False), args)
+            get.assert_called_once()
+            (self.root / ".fonts/body.ttf").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "body.ttf"):
+                build.reading_fonts(False)
+            get.return_value = b"bad download"
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                build.reading_fonts(True)
+
     def test_selection_is_explicit_and_revision_bound(self):
         for name in (".private/page.md", "sources/x.md", "manus/t.md", "a/.agents/ignored.md"):
             self.write(name, note())
@@ -87,8 +141,10 @@ class Publication(unittest.TestCase):
         self.prepare()
         self.write("b/example.md", note())
         self.commit()
-        with self.assertRaisesRegex(ValueError, "duplicate route"):
+        with self.assertRaisesRegex(ValueError, "duplicate route") as error:
             self.prepare()
+        for expected in ["a/example.md", "b/example.md", "/posts/example/", "slug"]:
+            self.assertIn(expected, str(error.exception))
         self.assertEqual((self.out / "posts/example/index.md").read_text(encoding="utf-8"), note())
 
     def test_resource_scope(self):
@@ -131,6 +187,25 @@ class Publication(unittest.TestCase):
                 build.github("test")
             self.assertEqual(request.call_count, 3)
 
+    @unittest.skipUnless(shutil.which("typst"), "Typst is needed to test withdrawals")
+    def test_withdraw_broken_entry_by_removing_marker(self):
+        self.write("stay.md", note())
+        self.write("a.typ", '#metadata((site: true)) <publication>\n#title[Example]')
+        self.commit()
+        self.assertIn("entry commit", self.report())
+        self.write("a.typ", '#metadata((site: false)) <publication>\n#panic("broken entry")')
+        self.commit()
+        with self.assertRaisesRegex(RuntimeError, "a.typ.*remove.*<publication>"):
+            self.prepare()
+        self.assertTrue((self.out / "research/a/paper.pdf").exists())
+        self.write("a.typ", '#panic("broken entry")')
+        self.commit()
+        result = self.report()
+        self.assertIn("Withdrawn", result)
+        self.assertIn("/research/a/paper.pdf", result)
+        self.assertFalse((self.out / "research/a").exists())
+        self.assertTrue((self.out / "posts/stay/index.md").is_file())
+
     def test_entry_boundaries(self):
         self.write("paper/body.typ", '#panic("not an entry")')
         self.write("sources/sample.typ", '#panic("unpublished") <publication>')
@@ -145,7 +220,8 @@ class Publication(unittest.TestCase):
     def test_typst_update_and_withdraw(self):
         mark = '#metadata((site: true, date: "2025-06-08", summary: "A study")) <publication>\n'
         doc = ('#title[One study]\n#import "/helpers.typ": thing\n#thing\n'
-               '#assert(sys.inputs.at("personal") == "false")\n')
+               '#assert(sys.inputs.at("personal") == "false")\n'
+               '#assert(sys.inputs.at("site") == "true")\n')
         entry = "paper/notes.en.typ"
         self.write(entry, mark + doc)
         self.write("helpers.typ", '#let thing = [First edition]')

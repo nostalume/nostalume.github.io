@@ -9,7 +9,7 @@ Impasto 与 Noteloom 仍然在各自的仓库中维护。
 
 使用 Python 3.11 或更高版本、标准版 Hugo 0.172.4，以及 [go.mod](go.mod)
 指定的 Go 版本或更高版本。构建脚本只依赖 Python 标准库。
-有选中的 Typst 文稿时还需要 Typst 0.15.1、所用字体、依赖包和固定版本的 Manus 模板。
+有选中的 Typst 文稿时还需要 Typst 0.15.1、依赖包和固定版本的 Manus 模板。
 
 ```sh
 python build.py
@@ -22,9 +22,16 @@ hugo server
 `.generated/`，再生成 `public/`。只有 `public/` 中的文件用于部署。
 单独运行 Hugo 会沿用上次准备好的内容。
 
+终端会列出源文件、阅读地址和下载链接。首次运行显示选文，之后与本地上次成功准备的输入比较。
+`Updated` 包括插图、附件或 PDF 变化，`Withdrawn` 表示从这次选文中撤下。
+线上变化要等到部署成功。清单保留在 `.generated/selection.json`，不会随网站公开。
+
 本地调试可运行 `python build.py --notes ../noteloom --offline`，
 把示例路径换成本地 Noteloom 仓库。脚本读取已提交的 HEAD 并跳过项目查询。
-首次使用 Hugo 仍需获取已锁定的主题。要离线编译，请先初始化文稿仓库的 Manus 子模块并缓存所需 Typst 包。添加 `--prepare` 可以只准备输入。
+首次使用 Hugo 仍需获取已锁定的主题。本地排版前请初始化文稿仓库的 Manus 子模块。
+首次选入 Typst 入口后，联网运行一次 `python build.py --notes ../noteloom`，
+缓存排版依赖和约 43 MB 的开放字体。之后可离线复用。无字体缓存的离线预览会提示使用本机字体，分页可能不同。
+添加 `--prepare` 可以只准备输入。
 
 ## 选文与更新
 
@@ -37,7 +44,8 @@ hugo server
 - 在准备发表的 Typst 入口文件中加入 `#metadata((site: true)) <publication>`。
   默认进入 Research。网站按 Noteloom 提交中锁定的 Manus 版本编译，临时生成
   阅读页和当前 PDF。修改共享正文后，下次构建也会更新 PDF。
-  移除标记即可撤下。不要在共享正文或模板中添加发表标记。
+  撤稿请移除整条发表声明。损坏的稿件即使改成 `site: false` 也可能无法求值。
+  不要在共享正文或模板中添加发表标记。
   对于复杂标题、译本和多个排版版本，可分别指定标题、日期和稳定的地址。
 - [nostalume](https://github.com/nostalume) 名下带 `portfolio` 主题的公开非派生仓库会在更新时加入项目页。
   Impasto 和 Noteloom 为固定展示项目。
@@ -60,7 +68,8 @@ hugo server
 缺省日期取入口文件最近一次提交的 UTC 日期。标题有特殊排版时请填写纯文字标题。
 同一篇文章的多个版本应使用不同的地址。详见[选文说明](CONTRIBUTION.md#typst-manuscripts)。
 
-构建时不使用本机未提交的文件，个人信息开关保持关闭。请在发表前检查 PDF 可见内容和作者元数据。
+网站排版传入 `site=true` 和 `personal=false`。模板可据此切换[阅读版字体](CONTRIBUTION.md#reading-fonts)，保留本地打印版的原有设置。
+缺少指定字体时，终端会列出需要核对的源文件和字体名。构建只读取已提交文件。请在发表前检查 PDF 可见内容和作者元数据。
 这里保留当前阅读版，不保管每次构建的历史 PDF。
 
 ## 署名

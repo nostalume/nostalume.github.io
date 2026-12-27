@@ -41,7 +41,11 @@ Add `--prepare` to update inputs without building pages.
   for sections, files, URLs and withdrawal.
 - To publish a Typst manuscript, add `#metadata((site: true)) <publication>`
   to the entry file. The site regenerates the current PDF and its reading
-  page from source. See [manuscript options](CONTRIBUTION.md#typst-manuscripts).
+  page from source. Give explicitly selected [editions](CONTRIBUTION.md#share-a-reading-page)
+  a common slug to present several PDFs on one page.
+- Use ordinary [relative links](CONTRIBUTION.md#link-to-other-notes) to other
+  Markdown and Typst files in a selected note. The site links to their reading
+  pages when available. Following a reference never adds an entry to the site.
 - Add the `portfolio` topic to a public, non-fork repository owned by
   [nostalume](https://github.com/nostalume) to list it at the next refresh.
   Impasto and Noteloom are permanent editorial selections.

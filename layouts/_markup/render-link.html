@@ -1,19 +1,47 @@
-{{- $isAttachment := strings.HasPrefix .Destination "./" -}}
-{{- $resolved := partial "resolve-resource.html" (dict
-  "page" .PageInner
-  "destination" .Destination
-  "required" $isAttachment
-  "kind" "attachment"
-  "position" .Position
-) -}}
-{{- $attributes := merge .Attributes (dict
-  "href" $resolved.url
-  "title" (.Title | transform.HTMLEscape)
-) -}}
-<a
-  {{- range $key, $value := $attributes -}}
-    {{- if $value -}}
+{{- $parsed := urls.Parse .Destination -}}
+{{- $href := .Destination -}}
+{{- $source := "" -}}
+{{- with hugo.Data.noteloom -}}
+  {{- $source = index .origins $.PageInner.Path | default "" -}}
+{{- end -}}
+{{- $relative := and (not $parsed.IsAbs) (not $parsed.Host) (not (strings.HasPrefix $parsed.Path "/")) -}}
+{{- $target := path.Join (path.Dir $source) $parsed.Path -}}
+{{- $isNote := in (slice ".md" ".typ") (lower (path.Ext $parsed.Path)) -}}
+{{- $excluded := and $source (intersect (split (lower $target) "/") hugo.Data.noteloom.excluded) -}}
+{{- if and $source $relative (or $isNote $excluded) -}}
+  {{- $href = "" -}}
+  {{- with index hugo.Data.noteloom.routes $target -}}
+    {{- with site.GetPage . -}}
+      {{- $href = .RelPermalink -}}
+      {{- with $parsed.RawQuery -}}
+        {{- $href = printf "%s?%s" $href . -}}
+      {{- end -}}
+      {{- if and $parsed.Fragment (.Fragments.Identifiers.Contains $parsed.Fragment) -}}
+        {{- $href = printf "%s#%s" $href $parsed.EscapedFragment -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and (not $href) hugo.Data.noteloom.local -}}
+    {{- warnf "[noteloom] %s: omitted link to %s" $source $target -}}
+  {{- end -}}
+{{- else -}}
+  {{- $resolved := partial "resolve-resource.html" (dict
+    "page" .PageInner
+    "destination" .Destination
+    "required" (strings.HasPrefix .Destination "./")
+    "kind" "attachment"
+    "position" .Position
+  ) -}}
+  {{- $href = $resolved.url -}}
+{{- end -}}
+{{- if $href -}}
+<a href="{{ $href }}"{{ with .Title }} title="{{ . }}"{{ end }}
+  {{- range $key, $value := .Attributes -}}
+    {{- if and $value (not (in (slice "href" "title") $key)) -}}
       {{- printf " %s=%q" $key $value | safeHTMLAttr -}}
     {{- end -}}
   {{- end -}}>{{ .Text }}</a>
+{{- else -}}
+  {{- .Text -}}
+{{- end -}}
 {{- /**/ -}}

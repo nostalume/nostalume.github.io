@@ -1,4 +1,23 @@
-{{- if eq .Type "pdf" -}}
+{{ if and (eq .Type "pdf") .Params.editions }}
+<section class="editions" aria-label="Available editions">
+  {{ range .Params.editions }}
+    {{ $pdf := $.Resources.Get .file }}
+    {{ if or (not $pdf) (ne $pdf.MediaType.Type "application/pdf") }}{{ errorf "Missing PDF %s for %s" .file $.Path }}{{ end }}
+    <div class="edition">
+      <div class="edition-details">
+        <div class="edition-label">{{ .label }}</div>
+        {{ if ne $.Title .title }}<div class="edition-title">{{ .title }}</div>{{ end }}
+        {{ if and .summary (ne $.Description .summary) }}<p class="edition-summary">{{ .summary }}</p>{{ end }}
+        <div class="edition-spec">{{ with .pages }}{{ . }} {{ if eq . 1 }}page{{ else }}pages{{ end }} · {{ end }}PDF · {{ .kb }} KB</div>
+      </div>
+      <nav aria-label="{{ .label }}">
+        <a href="{{ $pdf.RelPermalink }}" aria-label="Read {{ .label }}">Read PDF <span aria-hidden="true">↗</span></a>
+        <a href="{{ $pdf.RelPermalink }}" download="{{ path.Base $.Path }}-{{ strings.TrimPrefix "paper-" .file }}" aria-label="Download {{ .label }}">Download</a>
+      </nav>
+    </div>
+  {{ end }}
+</section>
+{{- else if eq .Type "pdf" -}}
   {{- $document := .Param "document" -}}
   {{- if not $document -}}
     {{- errorf "%s: PDF post requires a nonempty document parameter" .Path -}}

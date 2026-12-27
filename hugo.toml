@@ -39,7 +39,7 @@ ignoreLogs = ['warning-goldmark-raw-html']
     text = "[GitHub](https://github.com/nostalume) · [Ko-fi](https://ko-fi.com/nostalgy) · [Tumblr](https://www.tumblr.com/nostalume)"
 
   [params.search]
-    fields = ["title", "summary", "content", "tag"]
+    fields = ["title", "summary", "content", "tag", "othereditions"]
 
 [menus]
   [[menus.main]]

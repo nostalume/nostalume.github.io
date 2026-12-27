@@ -134,3 +134,20 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
   .main { padding-block: 32px; }
   .main .post-content { font-size: 18px; }
 }
+
+.editions { border-block-start: 1px solid var(--line); margin-block: 2rem 3.5rem; }
+.edition { display:flex; align-items:center; justify-content:space-between; gap:16px 32px; padding:22px 0; border-bottom:1px solid var(--line); }
+.edition-details { min-width:0; overflow-wrap:anywhere; }
+.edition-summary { margin:6px 0; font:16px/1.55 var(--reading); }
+.edition-label { font: 600 22px/1.35 var(--reading); }
+.edition-title { font: 18px/1.5 var(--reading); padding-top:4px; }
+.edition-spec { margin-top:4px; color: var(--quiet); font: 14px/1.6 "Segoe UI",system-ui,sans-serif; }
+.edition nav { display:flex; gap:24px; align-items:center; flex-shrink:0; }
+.edition nav a { padding:10px 0; font-size:15px; font-weight:500; color:var(--quiet); }
+.edition nav a:first-child { color:var(--accent); }
+.edition nav a:hover { text-decoration:underline; text-underline-offset:4px; }
+@media (max-width:610px) {
+  .edition { align-items:flex-start; flex-direction:column; gap:5px; padding:18px 0 8px; }
+  .edition nav a { min-height:44px; }
+  .editions { margin-block:1rem 2rem; }
+}

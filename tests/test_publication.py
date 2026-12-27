@@ -256,3 +256,133 @@ class Publication(unittest.TestCase):
         self.commit()
         self.prepare()
         self.assertFalse(bundle.exists())
+
+    @unittest.skipUnless(shutil.which("typst"), "Typst is needed to compile editions")
+    def test_editions_share_a_page_and_withdraw_individually(self):
+        primary = '#metadata((site: true, slug: "one")) <publication>\n#title[Original]'
+        extra = ('#metadata((site: true, slug: "one", edition: "zh", '
+                 'summary: "Second abstract")) <publication>\n#title[Second]')
+        self.write("z/paper.typ", primary)
+        self.commit()
+        self.prepare()
+        folder = self.out / "research/one"
+        original = (folder / "paper.pdf").read_bytes()
+        self.write("a/paper.typ", extra)
+        self.commit()
+        report = self.report()
+        for expected in ["z/paper.typ", "a/paper.typ", "/research/one/paper-zh.pdf"]:
+            self.assertIn(expected, report)
+        index = folder / "index.md"
+        self.assertEqual(json.loads(index.read_text("utf-8"))["title"], "Original")
+        self.assertEqual(original, (folder / "paper.pdf").read_bytes())
+        self.assertIn("Second abstract", index.read_text("utf-8"))
+        other = (folder / "paper-zh.pdf").read_bytes()
+        self.write("z/paper.typ", "#title[Not selected]")
+        self.commit()
+        self.assertIn("Withdrawn  /research/one/paper.pdf", self.report())
+        self.assertFalse((folder / "paper.pdf").exists())
+        self.assertEqual(other, (folder / "paper-zh.pdf").read_bytes())
+        self.assertEqual(json.loads(index.read_text("utf-8"))["title"], "Second")
+        self.write("a/paper.typ", extra.replace("site: true", "site: false"))
+        self.commit()
+        self.assertIn("Withdrawn  Second  /research/one/", self.report())
+        self.assertFalse(folder.exists())
+
+    @unittest.skipUnless(shutil.which("typst"), "Typst is needed to compile editions")
+    def test_grouping_requires_explicit_slugs_and_unique_identifiers(self):
+        for edition, slug in [('"/en"', ', slug: "book"'), ('"en"', ''), ('""', ', slug: "book"')]:
+            self.write("a.typ", f'#metadata((site: true, edition: {edition}{slug})) <publication>\n#title[A]')
+            self.commit()
+            with self.assertRaisesRegex(ValueError, r"a.typ.*edition"):
+                self.prepare()
+        doc = '#metadata((site: true, edition: "en", slug: "book")) <publication>\n#title[A]'
+        self.write("a.typ", doc)
+        self.write("b.typ", doc)
+        self.commit()
+        with self.assertRaisesRegex(ValueError, r"(?=.*a.typ)(?=.*b.typ)(?=.*edition)"):
+            self.prepare()
+        self.write("b.typ", "")
+        self.write("book.typ", '#metadata((site: true)) <publication>\n#title[Independent]')
+        self.commit()
+        with self.assertRaisesRegex(ValueError, "duplicate route"):
+            self.prepare()
+        self.write("book.typ", "")
+        self.write("book.md", note('site = true\nsection = "research"\nslug = "book"'))
+        self.commit()
+        with self.assertRaisesRegex(ValueError, "duplicate route"):
+            self.prepare()
+
+    @unittest.skipUnless(shutil.which("hugo") and shutil.which("typst"), "Requires Hugo and Typst")
+    def test_rendered_links_search_and_subscriptions(self):
+        project = Path(__file__).resolve().parents[1]
+        for name in ("go.mod", "go.sum", "hugo.toml"):
+            shutil.copyfile(project / name, self.root / name)
+        for name in ("layouts", "content", "assets"):
+            shutil.copytree(project / name, self.root / name)
+        self.write("a/index.md", note('site = true\nattachments = ["file.csv"]') + """
+## Here
+
+[Next](../b%20c.md?tab=1#there) [English](./book.en.typ#L12)
+[Original](../special-relativity.md) [Unselected](../hidden.typ)
+[Download](./file.csv) [Website](https://example.org/doc.md)
+[Outside](../../b%20c.md) [Local](#here) [References](../sources/references.bib)
+""")
+        self.write("a/file.csv", "test")
+        self.write("b c.md", note('site = true\nslug = "second"') + "## There\n\n[First](a/index.md#here)")
+        self.write("special-relativity.md", note("draft = false"))
+        self.write("hidden.typ", '#panic("must never run")')
+        for code, title in [("zh", "中文版"), ("en", "An edition")]:
+            self.write(f"a/book.{code}.typ", f'#metadata((site: true, slug: "book", edition: "{code}")) '
+                       f'<publication>\n#title[{title}]')
+        self.commit()
+        public = self.root / "public"
+
+        def render():
+            self.prepare()
+            with redirect_stdout(io.StringIO()) as log:
+                build.render("https://example.org/blog/", local=True)
+            return (public / "posts/a/index.html").read_text("utf-8"), log.getvalue()
+
+        html, logs = render()
+        self.assertIn("hidden.typ", logs)
+        for target in ("/blog/posts/second/?tab=1#there", "/blog/posts/nostalgia/physics/sr/",
+                       "/blog/research/book/", "/blog/posts/a/file.csv", "https://example.org/doc.md"):
+            self.assertIn(target, html)
+        for text in ("hidden.typ", "L12", "b%20c.md", "book.en.typ", "references.bib", ">Outside</a>"):
+            self.assertNotIn(text, html)
+        self.assertIn("Unselected", html)
+        self.assertIn("References", html)
+        self.assertIn("/blog/posts/a/#here", (public / "posts/second/index.html").read_text("utf-8"))
+        book = (public / "research/book/index.html").read_text("utf-8")
+        self.assertNotIn("<object", book)
+        for filename in ("paper-en.pdf", "paper-zh.pdf"):
+            self.assertIn(filename, book)
+        entries = json.loads((public / "index.json").read_text("utf-8"))
+        result = [p for p in entries if p["permalink"] == "/blog/research/book/"]
+        self.assertEqual(len(result), 1)
+        self.assertIn("中文版", str(result))
+        self.assertEqual((public / "index.xml").read_text("utf-8").count("/research/book/</link>"), 1)
+        self.write("a/book.en.typ", "")
+        self.write("b c.md", note("site = false"))
+        self.commit()
+        html, logs = render()
+        self.assertNotIn("/blog/research/book/", html)
+        self.assertNotIn("/blog/posts/second/", html)
+        self.assertIn("English", html)
+        self.assertIn("book.en.typ", logs)
+        self.assertFalse((public / "research/book/paper-en.pdf").exists())
+        self.assertTrue((public / "research/book/paper-zh.pdf").is_file())
+        self.assertNotIn("An edition", (public / "index.json").read_text("utf-8"))
+        self.write("a/book.zh.typ", "")
+        self.commit()
+        render()
+        self.assertFalse((public / "research/book").joinpath("index.html").exists())
+        for path in ("index.json", "index.xml", "research/index.xml", "sitemap.xml"):
+            self.assertNotIn("/research/book/", (public / path).read_text("utf-8"))
+
+    def test_local_reference_messages_do_not_mask_other_warnings(self):
+        output = "WARN  [noteloom] a.md: omitted link to b.md\nWARN  Duplicate target path\n"
+        fake = subprocess.CompletedProcess(["hugo"], 0, stdout=output)
+        with patch.object(subprocess, "run", return_value=fake), redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(RuntimeError, "warnings"):
+                build.render(None, local=True)

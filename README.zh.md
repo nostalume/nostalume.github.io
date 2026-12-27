@@ -66,11 +66,40 @@ hugo server
 
 除 `site` 外均可省略。默认读取文档中第一个简单的 `title` 元素，
 缺省日期取入口文件最近一次提交的 UTC 日期。标题有特殊排版时请填写纯文字标题。
-同一篇文章的多个版本应使用不同的地址。详见[选文说明](CONTRIBUTION.md#typst-manuscripts)。
+单版保持原有用法。详见[选文说明](CONTRIBUTION.md#typst-manuscripts)。
 
 网站排版传入 `site=true` 和 `personal=false`。模板可据此切换[阅读版字体](CONTRIBUTION.md#reading-fonts)，保留本地打印版的原有设置。
 缺少指定字体时，终端会列出需要核对的源文件和字体名。构建只读取已提交文件。请在发表前检查 PDF 可见内容和作者元数据。
 这里保留当前阅读版，不保管每次构建的历史 PDF。
+
+## 让多个版本共用阅读页
+
+在英文和中文入口分别写一条发表声明。
+
+```typst
+// 英文入口
+#metadata((site: true, slug: "free-fields", edition: "en")) <publication>
+```
+
+```typst
+// 中文入口
+#metadata((site: true, slug: "free-fields", edition: "zh")) <publication>
+```
+
+同一栏目中，两版共用 `/research/free-fields/`，可分别打开 `paper-en.pdf` 和 `paper-zh.pdf`。
+版式也可以用 `manus`、`prx` 区分。搜索匹配各版标题与摘要，订阅中只出现一次。
+安装了 Poppler 的 `pdfinfo` 时还会显示实际页数。只撤一版，其余链接继续有效。
+
+已有的 `paper.pdf` 要继续可用时，给原入口显式填写原来的 `slug`，保留原入口不填 `edition`，
+只给新增版本写 `edition`。默认标题、摘要与日期优先取原入口，否则按版本标识排序取第一版。
+希望首发日期固定时，各入口使用同一个 `date`。各自成篇的文稿请使用不同的 `slug`。
+
+## 在正文中互相引用
+
+在 Noteloom 的 Markdown 中照常写 `[下一篇](../notes.md#results)` 或
+`[中文稿](./paper.zh.typ)`。路径从原文件出发，网站自动换成阅读地址。
+未选入的目标只显示链接文字。指向已撤版本的链接也会变成文字，即使同一作品仍有其他版本。
+原文件移动后，记得更新原稿中的相对引用。引文不会触发选文，也不会改写 PDF 内部链接。
 
 ## 署名
 

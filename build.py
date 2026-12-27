@@ -62,13 +62,19 @@ def destination(src, meta, target, default_section, pages):
     dest = target / folder / slug
     native = ROOT / "content" / folder / slug
     route = f"{folder}/{slug}"
-    other = pages.get(route, {}).get("source")
+    previous = pages.get(route)
+    can_group = src.suffix == ".typ" and "slug" in meta
+    if previous and can_group and previous.get("groupable"):
+        return dest, previous
+    other = previous["sources"][0] if previous else None
     for path in (native, native.with_suffix(".md")):
         if path.exists():
             other = path.relative_to(ROOT).as_posix()
     if other:
         raise ValueError(f"{src} and {other}: duplicate route /{route}/. Set distinct slug values.")
-    pages[route] = dict(source=str(src), url=f"/{route}/", title=meta["title"], downloads=[])
+    pages[route] = dict(sources=[str(src)], url=f"/{route}/", title=meta["title"], downloads=[])
+    if can_group:
+        pages[route]["groupable"] = True
     dest.mkdir(parents=True)
     return dest, pages[route]
 
@@ -168,6 +174,40 @@ def typst_messages(result, root):
     return result.stderr.replace("\\\\?\\", "").replace(str(root) + os.sep, "").strip()
 
 
+EDITION_LABELS = {"": "Original", "en": "English", "zh": "中文", "manus": "Manus", "prx": "PRX style"}
+
+
+def pdf_pages(path):
+    """Use the physical page count when Poppler is available."""
+    if shutil.which("pdfinfo"):
+        result = subprocess.run(["pdfinfo", path], capture_output=True, env=dict(os.environ, LC_ALL="C"))
+        match = re.search(rb"(?m)^Pages:\s+(\d+)", result.stdout)
+        if result.returncode == 0 and match:
+            return int(match[1])
+    return None
+
+
+def write_manuscript(dest, page):
+    # An unlabelled original always precedes the explicitly named editions.
+    versions = page.pop("versions")
+    ordered = [versions[key] for key in sorted(versions)]
+    first = ordered[0]
+    page["title"] = first["title"]
+    page["sources"] = [v.pop("source") for v in ordered]
+    page["downloads"] = [v["file"] for v in ordered]
+    header = dict(title=first["title"], date=first["date"], type="pdf", document=first["file"],
+                  showReadingTime=False, description=first["summary"], summary=first["summary"])
+    if len(ordered) > 1 or "" not in versions:
+        for item in ordered:
+            pdf = dest / item["file"]
+            item["pages"] = pdf_pages(pdf)
+            item["kb"] = max(1, round(pdf.stat().st_size / 1024))
+        header["editions"] = ordered
+        header["othereditions"] = [v[field] for v in ordered[1:] for field in ("title", "summary")
+                                   if v[field] and v[field] != first[field]]
+    (dest / "index.md").write_text(json.dumps(header, ensure_ascii=False), encoding="utf-8")
+
+
 def typeset(src, root, target, notes, revision, pages, fonts):
     """Only explicit publication metadata can turn a Typst entry into a page."""
     entry = str(src)
@@ -188,12 +228,12 @@ def typeset(src, root, target, notes, revision, pages, fonts):
     info = json.loads(result.stdout)
     flags = info["flags"]
     if not flags:
-        return False
+        return
     if len(flags) != 1 or not isinstance(flags[0], dict):
         raise ValueError(f"{src}: expected one publication dictionary")
     meta = flags[0]
     if meta.get("site") is not True or meta.get("draft", False):
-        return False
+        return
     title = meta.get("title")
     if not title and info["titles"]:
         body = info["titles"][0]
@@ -208,15 +248,25 @@ def typeset(src, root, target, notes, revision, pages, fonts):
     summary = meta.get("summary", "")
     if not isinstance(summary, str):
         raise ValueError(f"{src}: use a plain string for summary")
+    code = meta.get("edition", "")
+    if "edition" in meta and ("slug" not in meta or not isinstance(code, str) or not SLUG.fullmatch(code)):
+        raise ValueError(f"{src}: edition requires an explicit slug and a lowercase identifier")
     dest, page = destination(src, dict(meta, title=title), target, "research", pages)
-    page["downloads"].append("paper.pdf")
+    versions = page.setdefault("versions", {})
+    if code in versions:
+        other = versions[code]["source"]
+        raise ValueError(f"{src} and {other}: duplicate edition {code or '(original)'} for {page['url']}. "
+                         "Use different edition identifiers or separate slugs.")
+    filename = f"paper-{code}.pdf" if code else "paper.pdf"
+    versions[code] = dict(source=str(src), file=filename, title=title, summary=summary,
+                          label=EDITION_LABELS.get(code, code), date=published.isoformat())
     if not meta.get("date"):
-        page["date"] = f"{published} (entry commit)"
+        page.setdefault("dates", {})[str(src)] = f"{published} (entry commit)"
     # Keep unchanged PDFs stable across scheduled builds.
     stamp = (published - date(1970, 1, 1)).days * 86400
     result = subprocess.run(
         ["typst", "compile", *args, "--creation-timestamp", str(stamp),
-         entry, dest / "paper.pdf"],
+         entry, dest / filename],
         cwd=root, stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
     )
     messages = typst_messages(result, root)
@@ -231,9 +281,6 @@ def typeset(src, root, target, notes, revision, pages, fonts):
     )
     for line, count in warnings.items():
         print(line + (f" ({count} occurrences)" if count > 1 else ""))
-    header = dict(title=title, date=published.isoformat(), type="pdf", document="paper.pdf",
-                  showReadingTime=False, description=summary, summary=summary)
-    (dest / "index.md").write_text(json.dumps(header, ensure_ascii=False), encoding="utf-8")
 
 
 def select(archive, target, notes, revision, work, online=False):
@@ -260,6 +307,8 @@ def select(archive, target, notes, revision, work, online=False):
                 continue
             if not meta.get("title") or not meta.get("date"):
                 raise ValueError(f"{src}: title and date are required")
+            if "edition" in meta or "editions" in meta:
+                raise ValueError(f"{src}: use edition on a Typst entry")
             bundle = src.name == "index.md"
             dest, page = destination(src, meta, target, "research" if legacy else "writing", pages)
             if legacy:
@@ -300,6 +349,10 @@ def select(archive, target, notes, revision, work, online=False):
             fonts = reading_fonts(online)
             for src in papers:
                 typeset(src, work, target, notes, revision, pages, fonts)
+            for route, page in pages.items():
+                if "versions" in page:
+                    page.pop("groupable", None)
+                    write_manuscript(target / route, page)
     return pages
 
 
@@ -371,12 +424,14 @@ def publication_report(stage, generated, pages, prefix):
         if before:
             status = "Unchanged" if before["files"] == page["files"] else "Updated"
         lines.append(f"  {status}  {page['title']}  {prefix}{url}")
-        lines.append("    " + page["source"] + ("  " + page["date"] if page.get("date") else ""))
+        for source in page["sources"]:
+            date_hint = page.get("dates", {}).get(source)
+            lines.append("    " + source + ("  " + date_hint if date_hint else ""))
         lines.extend("    " + prefix + url + name for name in page["downloads"])
     for url, page in sorted(old.items()):
         if url not in current:
             lines.append(f"  Withdrawn  {page['title']}  {prefix}{url}")
-            lines.append("    " + page["source"])
+            lines.extend("    " + src for src in (page.get("sources") or [page["source"]]))
         remaining = current.get(url, {}).get("downloads", [])
         for name in page["downloads"]:
             if name not in remaining:
@@ -406,6 +461,13 @@ def prepare(notes, online, base_url=""):
         (stage / "content").mkdir(parents=True)
         (stage / "data").mkdir()
         chosen = select(archive, stage / "content", notes, revision, temp / "typesetting", online)
+        # Private lookup tables for the render hook. Only selected sources enter the map.
+        routes = {src: "/" + key for key, page in chosen.items() for src in page["sources"]}
+        origins = {route: src for src, route in routes.items() if src.endswith(".md")}
+        (stage / "data/noteloom.json").write_text(
+            json.dumps(dict(routes=routes, origins=origins, excluded=sorted(EXCLUDED),
+                            local=notes is not None)), encoding="utf-8"
+        )
         projects = portfolio() if online else []
         (stage / "data/portfolio.json").write_text(json.dumps(projects), encoding="utf-8")
         (stage / "revision").write_text(revision + "\n", encoding="ascii")
@@ -422,6 +484,23 @@ def prepare(notes, online, base_url=""):
         print(report, flush=True)
 
 
+def render(base_url, *, local):
+    command = ["hugo", "--gc", "--minify", "--printPathWarnings", "--cleanDestinationDir"]
+    if base_url:
+        command += ["--baseURL", base_url]
+    if not local:
+        subprocess.run([*command, "--panicOnWarning"], cwd=ROOT, check=True)
+        return
+    # Local builds also explain which references turned into plain text.
+    result = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+    print(result.stdout, end="")
+    result.check_returncode()
+    warnings = re.findall(r"(?m)^WARN[ \t]+(.+)$", result.stdout)
+    if any(not warning.startswith("[noteloom] ") for warning in warnings):
+        raise RuntimeError("Hugo reported warnings. Check the build output above.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--notes", type=Path, help="Use HEAD of a local Noteloom checkout")
@@ -433,11 +512,7 @@ def main():
         parser.error("--offline requires --notes")
     prepare(args.notes, not args.offline, args.base_url or "")
     if not args.prepare:
-        command = ["hugo", "--gc", "--minify", "--panicOnWarning",
-                   "--printPathWarnings", "--cleanDestinationDir"]
-        if args.base_url:
-            command += ["--baseURL", args.base_url]
-        subprocess.run(command, cwd=ROOT, check=True)
+        render(args.base_url, local=args.notes is not None)
 
 
 if __name__ == "__main__":

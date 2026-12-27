@@ -30,6 +30,21 @@ published `special-relativity.md` retains `/posts/nostalgia/physics/sr/`
 unless explicitly disabled with `site = false`. Hidden paths, `sources/`,
 `manus/`, symlinks and uncommitted changes are excluded.
 
+## Link to other notes
+
+Use relative source paths in Markdown selected from Noteloom. For example,
+`[Discussion](../notes.md#results)` goes to the selected page and keeps a
+matching heading anchor. `[Read the paper](./paper.en.typ)` goes to the
+reading page. Source line numbers and missing fragments are dropped. Preserve
+the slug if a source moves, and update the relative references in the notes.
+
+An unpublished or withdrawn target leaves the link text in place, even if a
+different edition is available. The same applies to references into excluded
+source directories. A local build with `--notes` reports omitted links.
+External URLs and in-page anchors keep their existing behavior. References
+never opt another source into publication. Links inside compiled PDFs are
+controlled by the typesetting source.
+
 ## Images and attachments
 
 Use a leaf bundle for any article with local files.
@@ -72,7 +87,7 @@ native Hugo front matter, including YAML.
 ## Typst manuscripts
 
 Add one declaration to the document you want to compile. Leave shared
-chapters, bibliography files and other editions free of publication markers.
+chapters, bibliography files and unpublished editions free of publication markers.
 
 ```typst
 #metadata((site: true)) <publication>
@@ -98,7 +113,8 @@ Use distinct slugs for independently published editions. Remove the entire
 publication declaration to withdraw a manuscript. A valid entry can also use
 `site: false`. Typst still has to evaluate a marked entry to read that setting,
 so a syntax error there can prevent the update. A successful deployment removes
-the withdrawn page and PDF from the website. Published filenames are `index.html` and `paper.pdf`.
+the withdrawn PDF. The page stays until its last edition is withdrawn.
+A single unlabelled manuscript uses `index.html` and `paper.pdf`.
 Search uses the page title and optional summary.
 
 Typst 0.15.1 reads the selected entry in an isolated copy of the committed
@@ -111,6 +127,31 @@ The PDF creation timestamp is fixed to the publication date for reproducible
 builds. A failed compilation stops the update. Source code and generated
 PDFs stay separate. Save an exact copy separately if a particular historical
 rendering must survive changes to the source, fonts or typesetter.
+
+## Share a reading page
+
+Give each selected Typst entry the same section and explicit slug, and a
+distinct edition identifier. For example, an English edition can use
+
+```typst
+#metadata((site: true, slug: "free-fields", edition: "en")) <publication>
+```
+
+Use `edition: "zh"` in the Chinese entry. The reading page at
+`/research/free-fields/` offers `paper-en.pdf` and `paper-zh.pdf`.
+`manus` and `prx` work the same way for different layouts. Other identifiers
+use the same lowercase characters as slugs and appear as written. Each file
+has its own read and download links. When available, Poppler's `pdfinfo`
+adds the number of pages. Search covers every title and summary in one
+result. Each feed contains one item per work.
+
+When adding a version to an existing page, set the original's slug explicitly
+to its current slug and leave its edition unset. This keeps `paper.pdf`.
+That entry supplies the page heading, summary and date. Otherwise the first
+identifier in alphabetical order does. Set the same explicit date in each
+entry to hold the publication date constant. Removing a version never renames
+another file. Keep separate slugs for independent works. Markdown articles
+and existing PDF bundles remain separate pages.
 
 ## Reading fonts
 

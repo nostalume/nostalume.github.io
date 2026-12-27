@@ -54,6 +54,27 @@ Add `--prepare` to update inputs without building pages.
   A separate repository needs its own authorization to request a dispatch.
   No cross-repository credentials are part of this site.
 
+## Existing links and subscriptions
+
+The workflow selects the base URL from the repository name. To test both
+locations, run each build separately. Each replaces `public/`.
+
+```sh
+python build.py --base-url https://nostalume.github.io/Nexus-Blog/
+python build.py --base-url https://nostalume.github.io/
+```
+
+The project build serves the original paths directly. At the account root,
+[the compatibility step](legacy_urls.py) creates redirects for published pages
+and their old pagination links. With JavaScript enabled, the redirects keep
+the query string and section fragment. All six old feed URLs serve XML with
+stable item IDs and current reading links. Special Relativity now appears in
+Research. The old posts feed retains it until withdrawal.
+
+`hugo server` previews the theme and content. To check the redirects,
+build with `--base-url` set to the preview address and serve `public/`
+with a static web server.
+
 ## Credits
 
 Site code is under [Apache 2.0](LICENSE). The [Impasto study](assets/impasto.png)

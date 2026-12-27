@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+import xml.etree.ElementTree as ET
 
 import build
 
@@ -312,13 +313,72 @@ class Publication(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate route"):
             self.prepare()
 
-    @unittest.skipUnless(shutil.which("hugo") and shutil.which("typst"), "Requires Hugo and Typst")
-    def test_rendered_links_search_and_subscriptions(self):
+    def copy_site(self):
         project = Path(__file__).resolve().parents[1]
         for name in ("go.mod", "go.sum", "hugo.toml"):
             shutil.copyfile(project / name, self.root / name)
         for name in ("layouts", "content", "assets"):
             shutil.copytree(project / name, self.root / name)
+
+    @unittest.skipUnless(shutil.which("hugo"), "Requires Hugo")
+    def test_project_site_and_root_migration(self):
+        self.copy_site()
+        self.write("special-relativity.md", note('tag = ["physics", "special relativity"]'))
+        self.write("new.md", note())
+        self.commit()
+        self.prepare()
+        public = self.root / "public"
+        old = public / "Nexus-Blog"
+        base = "https://nostalume.github.io/"
+        original = base + "Nexus-Blog/"
+        article = "posts/nostalgia/physics/sr/"
+
+        def entries(path):
+            channel = ET.parse(public / path / "index.xml").find("channel")
+            self.assertEqual(channel.find("{http://www.w3.org/2005/Atom}link").get("href"),
+                             base + path + "index.xml")
+            return [(i.findtext("guid"), i.findtext("link")) for i in channel.findall("item")]
+
+        build.render(original, local=False)
+        project_items = ET.parse(public / "posts/index.xml").findall("channel/item")
+        self.assertEqual([i.findtext("guid") for i in project_items].count(original + article), 1)
+        self.assertFalse((old / "index.html").exists())
+
+        build.render(base, local=False)
+        terms = ("tag/deploy/", "tag/physics/", "tag/special-relativity/")
+        for path in ("", "posts/", "tag/", *terms):
+            self.assertTrue((old / path / "index.html").is_file())
+            self.assertTrue(entries("Nexus-Blog/" + path))
+        for path in ("posts/", *terms):
+            html = (old / path / "page/1/index.html").read_text("utf-8")
+            self.assertIn(f'location.replace("/{path}" + location.search + location.hash)', html)
+        for path in ("archives/", "search/", article, "posts/deploy-workflow1/", "posts/deploy-workflow2/"):
+            self.assertTrue((old / path / "index.html").is_file())
+        self.assertIn((original + "tag/physics/", base + "tag/physics/"), entries("tag/"))
+        self.assertFalse((old / "posts/new/index.html").exists())
+        sr = (original + article, base + article)
+        for path in ("", "research/", "Nexus-Blog/", "Nexus-Blog/posts/", "Nexus-Blog/tag/physics/"):
+            self.assertEqual(entries(path).count(sr), 1)
+        self.assertNotIn(sr, entries("posts/"))
+        self.assertIn((base + "posts/new/", base + "posts/new/"), entries("Nexus-Blog/posts/"))
+        self.assertNotIn("Nexus-Blog/", (public / "sitemap.xml").read_text("utf-8"))
+
+        self.write("special-relativity.md", note("site = false"))
+        self.commit()
+        self.prepare()
+        build.render(base, local=True)
+        self.assertFalse((old / article / "index.html").exists())
+        self.assertFalse((old / "tag/physics/index.xml").exists())
+        for path in ("", "Nexus-Blog/", "Nexus-Blog/posts/"):
+            self.assertNotIn(sr, entries(path))
+
+        build.render(original, local=False)
+        self.assertFalse(any(p.is_file() for p in old.rglob("*")))
+        self.assertIn(original + "posts/deploy-workflow1/", (public / "posts/index.xml").read_text("utf-8"))
+
+    @unittest.skipUnless(shutil.which("hugo") and shutil.which("typst"), "Requires Hugo and Typst")
+    def test_rendered_links_search_and_subscriptions(self):
+        self.copy_site()
         self.write("a/index.md", note('site = true\nattachments = ["file.csv"]') + """
 ## Here
 

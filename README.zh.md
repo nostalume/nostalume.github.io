@@ -101,6 +101,24 @@ hugo server
 未选入的目标只显示链接文字。指向已撤版本的链接也会变成文字，即使同一作品仍有其他版本。
 原文件移动后，记得更新原稿中的相对引用。引文不会触发选文，也不会改写 PDF 内部链接。
 
+## 旧网址和订阅
+
+部署时使用 `python build.py`。工作流按仓库名选择地址。在本地可以分别模拟两个位置。
+
+```sh
+python build.py --base-url https://nostalume.github.io/Nexus-Blog/
+python build.py --base-url https://nostalume.github.io/
+```
+
+每次构建都会替换 `public/`。在项目地址构建时，旧网址直接提供页面。
+在根地址构建时，[兼容脚本](legacy_urls.py) 为仍在发布的旧页面生成跳转，
+保留原有分页和六个订阅地址。浏览器开启脚本时，跳转会保留查询参数和章节锚点。
+旧 RSS 仍返回 XML，条目标识保持不变，链接指向当前阅读页。
+《狭义相对论》归入 Research，旧文章订阅继续收录它，撤稿后同步移除。
+
+直接运行 `hugo server` 只预览主题和正文。要验证旧地址，请用静态服务器打开
+`python build.py` 生成的 `public/`，并让 `--base-url` 与预览地址一致。
+
 ## 署名
 
 站点代码使用 [Apache 2.0](LICENSE)。[静物示例图](assets/impasto.png) 来自

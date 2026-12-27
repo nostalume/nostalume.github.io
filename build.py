@@ -19,6 +19,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
+import legacy_urls
+
 ROOT = Path(__file__).resolve().parent
 EXCLUDED = {"sources", "manus"}
 IMAGES = {".avif", ".gif", ".jpg", ".jpeg", ".png", ".svg", ".webp"}
@@ -312,7 +314,7 @@ def select(archive, target, notes, revision, work, online=False):
             bundle = src.name == "index.md"
             dest, page = destination(src, meta, target, "research" if legacy else "writing", pages)
             if legacy:
-                fields = {"url": "posts/nostalgia/physics/sr/"}
+                fields = {"url": legacy_urls.RELATIVITY}
                 page["url"] = "/" + fields["url"]
                 for name in ("summary", "description"):
                     if name not in meta:
@@ -488,9 +490,14 @@ def render(base_url, *, local):
     command = ["hugo", "--gc", "--minify", "--printPathWarnings", "--cleanDestinationDir"]
     if base_url:
         command += ["--baseURL", base_url]
-    if not local:
+    if local:
+        preview(command)
+    else:
         subprocess.run([*command, "--panicOnWarning"], cwd=ROOT, check=True)
-        return
+    legacy_urls.preserve(ROOT / "public")
+
+
+def preview(command):
     # Local builds also explain which references turned into plain text.
     result = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")

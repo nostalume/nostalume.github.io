@@ -103,7 +103,7 @@ Following the `hugo` tutorial, you can deploy on `GitHub`:
 1. Go to the repo `Settings` and find `Pages`
 2. Switch the `Build and deployment`'s `Source` to `GitHub Actions`
 
-> [Deploy Action](https://github.com/nostalume/Nexus-Blog/blob/8bb20e6021b7cb04ff80b35c341e1a3d151d3c2b/.github/workflows/hugo.yml)
+> [Deploy Action](https://github.com/nostalume/nostalume.github.io/blob/8bb20e6021b7cb04ff80b35c341e1a3d151d3c2b/.github/workflows/hugo.yml)
 
 1. Install Hugo CLI
 2. Get PR Code
@@ -115,7 +115,7 @@ Following the `hugo` tutorial, you can deploy on `GitHub`:
 
 The logic is the same.
 
-> [PR Validate Action](https://github.com/nostalume/Nexus-Blog/blob/8bb20e6021b7cb04ff80b35c341e1a3d151d3c2b/.github/workflows/pr-validate.yml)
+> [PR Validate Action](https://github.com/nostalume/nostalume.github.io/blob/8bb20e6021b7cb04ff80b35c341e1a3d151d3c2b/.github/workflows/pr-validate.yml)
 
 1. Install Hugo CLI
 2. Get PR Code

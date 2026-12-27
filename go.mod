@@ -1,4 +1,4 @@
-module github.com/nostalume/Nexus-Blog
+module github.com/nostalume/nostalume.github.io
 
 go 1.25.1
 

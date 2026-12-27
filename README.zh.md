@@ -1,4 +1,4 @@
-# Nostalume
+# [Nostalume](https://nostalume.github.io/)
 
 [English](README.md) · [文稿和 PDF 规范](CONTRIBUTION.md)
 

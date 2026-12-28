@@ -72,9 +72,9 @@ python build.py --base-url https://nostalume.github.io/
 The project build serves the original paths directly. At the account root,
 [the compatibility step](legacy_urls.py) creates redirects for published pages
 and their old pagination links. With JavaScript enabled, the redirects keep
-the query string and section fragment. All six old feed URLs serve XML with
-stable item IDs and current reading links. Special Relativity now appears in
-Research. The old posts feed retains it until withdrawal.
+the query string and section fragment. Legacy feeds keep stable item IDs and
+link to current reading pages. Withdrawing an article removes its redirect
+and feed entries. Tag feeds disappear when their last article is withdrawn.
 
 `hugo server` previews the theme and content. To check the redirects,
 build with `--base-url` set to the preview address and serve `public/`

@@ -334,6 +334,10 @@ class Publication(unittest.TestCase):
     @unittest.skipUnless(shutil.which("hugo"), "Requires Hugo")
     def test_project_site_and_root_migration(self):
         self.copy_site()
+        # Exercise the old routes independently of which posts are live.
+        for number in (1, 2):
+            post = self.root / "content/posts" / f"deploy-workflow{number}.md"
+            post.write_text(note('tag = ["deploy"]'), encoding="utf-8")
         self.write("special-relativity.md", note('tag = ["physics", "special relativity"]'))
         self.write("new.md", note())
         self.commit()

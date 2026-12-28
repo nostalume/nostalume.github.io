@@ -1,3 +1,3 @@
-{{- if not (.Param "hideFooter") }}
+{{- if or (not (.Param "hideFooter")) (.HasShortcode "profiles") }}
 <img class="end-mark" src="{{ "mark.svg" | relURL }}" alt="" width="30" height="30">
 {{- end }}

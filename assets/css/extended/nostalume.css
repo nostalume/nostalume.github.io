@@ -113,6 +113,29 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .footer { padding-block: 20px 8px; color: var(--secondary); }
 .footer a { white-space: nowrap; }
 .end-mark { display: block; margin: 4px auto 26px; }
+.profiles { margin-top: 2rem; border-bottom: 1px solid var(--line); }
+.post-content .profiles :is(ul, li) { list-style: none; padding: 0; margin: 0; }
+.profiles > ul > li { border-top: 1px solid var(--line); }
+.post-content .profiles a {
+  display: flex; justify-content: space-between; align-items: baseline; gap: .75rem;
+  padding: .8rem 0; color: var(--ink); text-decoration: none; box-shadow: none;
+  font: 1.3rem/1.5 var(--reading);
+}
+.profiles em { font: .875rem/1.5 "Segoe UI", system-ui, sans-serif; color: var(--quiet); text-align: right; }
+.profiles ul ul li { position: relative; }
+.post-content .profiles ul ul { padding: 0 0 .9rem .55rem; }
+.post-content .profiles ul ul a { padding: .55rem 0 .55rem 2rem; font-size: 1.075rem; }
+.profiles ul ul li::before, .profiles ul ul li:not(:last-child)::after {
+  content: ""; position: absolute; left: 0; width: 1.25rem; height: 50%;
+  border-left: 1px solid var(--line); pointer-events: none;
+}
+.profiles ul ul li::before { top: 0; border-bottom: 1px solid var(--line); }
+.profiles ul ul li::after { bottom: 0; }
+.post-content .profiles a:is(:hover, :focus-visible) { color: var(--accent); }
+@media (max-width: 430px) {
+  .post-content .profiles ul ul a { flex-direction: column; gap: 0; }
+  .profiles em { text-align: left; }
+}
 @media (max-width: 760px) {
   :root { --gap: 21px; --header-height: 58px; }
   .header-nav { display: block; padding: 8px var(--gap) 0; }
